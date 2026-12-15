@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "_comment": "指纹浏览器接入示例。把本文件复制成 targets.local.json 再改，然后用 --config eval/targets.local.json 运行。",
+  "defaults": {
+    "runs": 2,
+    "timeoutSec": 75,
+    "tls": true,
+    "tlsTimeoutSec": 8
+  },
+  "targets": [
+    {
+      "id": "fp-browser-p1",
+      "label": "指纹浏览器 A · 配置 1（CDP 连接）",
+      "category": "fingerprint",
+      "kind": "cdp",
+      "endpoint": "http://127.0.0.1:9222",
+      "group": "fp-browser-a",
+      "profile": "p1",
+      "runs": 2
+    },
+    {
+      "id": "fp-browser-p2",
+      "label": "指纹浏览器 A · 配置 2（手动导入）",
+      "category": "fingerprint",
+      "kind": "manual",
+      "group": "fp-browser-a",
+      "profile": "p2",
+      "dir": "inbox/fp-browser-p2"
+    },
+    {
+      "id": "manual-demo",
+      "label": "手动导入示例（任意浏览器）",
+      "category": "fingerprint",
+      "kind": "manual",
+      "files": ["inbox/manual-demo/*.json"]
+    }
+  ]
+}

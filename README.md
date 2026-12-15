@@ -29,9 +29,11 @@
 
 - **六大核心维度**（`all_fp.js`）：Canvas（基础 + 高级）、WebGL（硬件参数 + 着色器像素）、
   Audio、字体、硬件、时区，浏览器与 Node.js 双环境通用
-- **28 个维度全面覆盖**：核心六维 + WebGL2/WebGPU、WebRTC、Client Hints、插件/扩展、媒体/语音、
-  权限/存储、电池/传感器、编解码/DRM、CSS/DOM、JS 引擎、屏幕与品牌、扩展字体/Canvas、
-  内容拦截器、篡改自检、自动化检测、一致性检测、行为采样
+- **31 个维度全面覆盖**：核心六维 + WebGL2/WebGPU、WebRTC、Client Hints、插件/扩展、媒体/语音、
+  权限/存储、电池/传感器（含电池校验与能力接口）、编解码/DRM、CSS/DOM、JS 引擎、屏幕与品牌、
+  扩展字体/Canvas（含 WebGL/Audio 重复渲染噪声检测）、内容拦截器、跨上下文一致性（iframe/Worker/OffscreenCanvas）、
+  UA 专有属性、IP/时区/语言匹配（ip111 式多视点出口 IP：国内 / 海外 / Cloudflare 边缘 / Google 连通性，在线可关闭）、
+  篡改自检（37 项）、自动化检测（含 FingerprintJS BotD 同款信号）、一致性检测、行为采样
 - **可视化采集页面**（`test_fp.html`）：浏览器打开 → 自动采集 → 分组维度导航 → 一键复制/下载报告
 - **维度导航 + 丰富原理**：每个维度包含多段技术原理与「怎么读」要点；「指纹覆盖地图」说明 L1–L6 分层与边界
 - **案例导读**：19 个案例按 L1–L6 分组，卡片给出「机制 / 排查 / 本项目对应」，并链接到完整案例目录
@@ -43,6 +45,9 @@
 - **设备预设 / 环境变量**：`--preset macos-chrome` 或 `FP_GPU_VENDOR=...` 快速切换设备画像
 - **静态部署就绪**：`npm run build:pages` 生成自包含 `dist/`（md5 已本地化），可直接发布到
   Cloudflare Pages 等静态托管
+- **外部评测台**（`eval/`）：在浏览器外启动 / 连接多个目标（本机 Chrome、Edge、Playwright、Patchright、
+  CDP、手动导入），用同一套 31 维检测页采集，按完整性 / 稳定性 / 一致性（含多视点 IP 分流 `ip-route`）/
+  隐蔽性 / 隔离性 + TLS/JA3 自动对比「普通浏览器 vs 指纹浏览器」；详见 [eval/README.md](eval/README.md)
 - **自包含案例**：`cases/` 目录提供可运行的实际案例
 
 ## 📁 目录结构
@@ -58,6 +63,7 @@ fingerprint/
 ├── test_e2e_ruishu.py       # 瑞数 WAF 端到端研究脚本（Python）
 ├── index.js                 # 早期浏览器 demo（依赖 fingerprintjs2 CDN）
 ├── core/                    # 各维度独立模块（canvasFP/webglFP/audioFP/netFP）
+├── eval/                    # 外部指纹评测台（普通浏览器 vs 指纹浏览器，见 eval/README.md）
 ├── cases/                   # 实际案例（每个案例一个目录）
 ├── vendor/                  # 本地化的 blueimp-md5（在线体验不再依赖 CDN）
 ├── worker/index.js          # Workers 入口：静态资源 + /api/tls 边缘 TLS 元数据
@@ -69,7 +75,7 @@ fingerprint/
 ├── deploy/sitemap.xml       # 站点地图（canonical /）
 ├── docs/og-image.png        # 1200×630 社交预览图
 ├── docs/og-card.html        # OG 卡片源文件（可重新截图）
-├── docs/fpjs-borrow.md      # 与 FingerprintJS 的逐项对照（借鉴 / 未借鉴 / 许可）
+├── docs/fpjs-borrow.md      # 与 FingerprintJS / BotD / ip111 的逐项对照（借鉴 / 未借鉴 / 许可）
 ├── wrangler.toml            # Workers 静态资源（npx wrangler deploy）
 └── wrangler.pages.toml      # Pages 命令行部署（可选）
 ```
@@ -114,6 +120,20 @@ const result = await fp.getFingerprint();
 ```
 
 > 💡 完整可运行示例见 `cases/01_parity_demo/`。
+
+### 4. 外部评测台（`eval/`）
+
+不手写指纹浏览器，而是从外部**评测**它和普通浏览器的差异：启动本机 Chrome/Edge、Playwright、
+Patchright 等目标，或通过 CDP / 手动导出接入任意指纹浏览器，用同一套 31 维检测页采集后自动对比。
+
+```bash
+python eval/evaluate.py list                      # 目标与可用性
+python eval/evaluate.py run --runs 2 --open       # 跑默认目标并打开报告
+```
+
+输出 `eval/runs/<会话>/report.html`（对比矩阵、五轴分数、逐项检查、隔离性矩阵、TLS/JA3）。
+完整说明（目标配置、指纹浏览器接入、指标定义、边界）见 [eval/README.md](eval/README.md)；
+开源 / 免费指纹浏览器的调研、实测与选型指南见 [eval/fpbrowsers.md](eval/fpbrowsers.md)。
 
 ## 🧰 API 速览
 
@@ -225,7 +245,7 @@ const result = await fp.getFingerprint();
 4. **toString 伪装** — `Function.prototype.toString` 劫持，返回 `[native code]`
 5. **验证** — 浏览器 vs Node 逐项对比（`test_fp_node.js`）
 
-## 🧩 扩展指纹覆盖（28 个维度）
+## 🧩 扩展指纹覆盖（31 个维度）
 
 页面采集结果按三组展示；**扩展项不进入 core visitorId**，避免破坏浏览器 ↔ Node 的一致性。
 
@@ -238,10 +258,13 @@ const result = await fp.getFingerprint();
 | 扩展环境 | WebRTC / 媒体设备 / 语音合成 | ICE 候选与类型；摄像头/麦克风/扬声器数量；TTS 语音列表 |
 | 扩展环境 | 权限与存储 / 电池与传感器 | Permissions 状态、配额、localStorage；电量、传感器构造器、手柄 |
 | 扩展环境 | 编解码与 DRM / CSS·DOM / JS 引擎 | H.264/HEVC/AV1、Widevine/PlayReady；媒体查询、CSS.supports；Math/Intl/错误栈 |
-| 扩展环境 | 扩展字体 / 扩展 Canvas | 94 个候选字体的安装列表 + 四类预设字体的默认渲染宽度（serif/sans/mono/system）；渐变文字、emoji、混合模式、evenodd 画布 |
+| 扩展环境 | 扩展字体 / 扩展 Canvas | 94 个候选字体的安装列表（画布 + DOM 双方法判定，不一致的列为「不确定」）+ 四类预设字体的默认渲染宽度；渐变文字、emoji、混合模式、evenodd 画布；WebGL `readPixels` 与 OfflineAudioContext 重复渲染检测噪声 |
+| 扩展环境 | UA 专有属性 | `navigator.vendor` / `productSub` / `appVersion` / `oscpu` / `buildID`、`userAgentData`、`window.chrome`、`pdfViewerEnabled` 等与 UA 声明引擎的交叉校验（如 Firefox 却带 `userAgentData`、Chromium 却有 `oscpu`） |
+| 扩展环境 | IP / 时区 / 语言匹配 | 在线查询出口 IP 归属地（ipwho.is → geojs.io → ip-api.com → ipinfo.io，约 4 s 超时；`?ip=0` 关闭），与浏览器 IANA 时区、UTC 偏移、`navigator.language(s)` 比对；借鉴 ip111.cn 并行探测国内视点（myip.ipip.net → ip.zxinc.org）、海外视点、同源 Cloudflare 边缘 `/api/tls` 的 `clientIp` 与 Google / Baidu 连通性，比较各视点看到的出口 IP 是否一致（分流检测）；IP 打码展示 |
 | 对抗与行为 | 内容拦截器 | 17 个广告诱饵元素的 `offsetParent` 探测与拦截比例；只说明有内容过滤，不是自动化信号 |
-| 对抗与行为 | 篡改自检 | 10 个原生函数经 `Function.prototype.toString` 是否仍返回 `[native code]`；`navigator.plugins` 的 [[Class]]、`document.all`、原型链等结构特征 |
-| 对抗与行为 | 反指纹检测 / 自动化检测 / 一致性检测 | Farbling、WebGL 拦截、UA 精简；webdriver、CDP 标记、Headless UA；UA vs CH/平台/时区交叉校验 |
+| 对抗与行为 | 跨上下文一致性 | 同源 iframe、Worker、OffscreenCanvas 与主世界逐项比对 UA / platform / 语言 / 时区 / Canvas / WebGL 等 20+ 项，抓「只补了主世界」的 JS 注入；引擎级 C++ 补丁应一致 |
+| 对抗与行为 | 篡改自检 | 37 个 probe：核心原生函数、Canvas/WebGL/Audio 方法、Navigator/Screen getter、Intl 与原型结构经 `Function.prototype.toString` 是否仍返回 `[native code]`；`navigator.plugins` 的 [[Class]]、`document.all`、原型链与 `navigator` 自有键/原型键对比 |
+| 对抗与行为 | 反指纹检测 / 自动化检测 / 一致性检测 | Farbling、WebGL 拦截、UA 精简；webdriver、CDP 标记、Headless UA，并借鉴 FingerprintJS BotD 增加 document/documentElement 注入属性、window.process（Electron）、window.external（Sequentum）、eval 长度、Function.prototype.bind、plugins/MIME 原型、通知权限不一致、rtt=0、0×0 窗口、WebGL Mesa OffScreen 并给出 `botKinds`；UA vs CH/平台/时区/多视点出口 IP 交叉校验 |
 | 对抗与行为 | 行为采样 | 指针轨迹长度、平均/峰值速度、点击、按键、触摸、滚动（仅本地统计） |
 
 **插件 / 扩展维度的缺陷**：网页只能拿到 `navigator.plugins` / `mimeTypes`，它暴露的是浏览器内置的
@@ -252,11 +275,14 @@ Web Accessible Resources，仅适用于部分 Chromium 扩展，MV3 的动态 UR
 检测类维度（自动化检测、反指纹检测、一致性检测、WebGL）会为每行标注**预期值**：
 只有明确的强信号（WebDriver、Headless UA、注入/CDC 标记、Farbling 等）才**红色**高亮并计入导航异常数；
 浏览器能力、隐私设置等环境差异——如无法读取 Unmasked GPU 信息、软件渲染——只做**黄色**弱提示，不代表自动化。
-窗口 `outer/inner` 尺寸受页面缩放、DPI、全屏与 DevTools 影响（常见现象是 `inner > outer`），**仅展示，不参与判定**。
+窗口 `outer/inner` 尺寸受页面缩放、DPI、全屏与 DevTools 影响（常见现象是 `inner > outer`），主要作面板展示；
+只做宽松的几何一致性检查（外窗口宽高不得超过屏幕可用区域的 ~12% 以上、内窗口 ≤ 外窗口、窗口位置非负），全部是黄色弱提示，不参与自动化判定。
 
 **电池指纹**：`Battery Status API` 的电量、充电中、充电时间、放电时间也是站点常见的环境信号。
-电量超出 `0–100%`、时间为负或 NaN 会红色告警；`充电中 / 100% / 充电 0s / 放电 ∞` 是插电台式机
-常见值，也是部分虚拟机/headless 的默认值，因此只做黄色弱提示。
+电量超出 `0–100%`、时间为负或 NaN 会红色告警；并校验充放电状态自洽（充电中 → 放电时间应为 ∞；未充电 → 充电时间应为 ∞）、
+`BatteryManager` 对象类型与事件处理器；`充电中 / 100% / 充电 0s / 放电 ∞` 是插电台式机
+常见值，也是部分虚拟机/headless 的默认值，因此只做黄色弱提示。传感器之外还记录 `navigator` 的能力接口
+（bluetooth / usb / hid / serial / nfc / wakeLock / share …）与 NetworkInformation（effectiveType / rtt / downlink）。
 
 ### 指纹版本（visitorId 的可比范围）
 

@@ -24,6 +24,10 @@ export default {
       const bm = cf.botManagement || {};
       const data = {
         observedAt: new Date().toISOString(),
+        // Caller's own IP as seen by the Cloudflare edge; the page uses it as a
+        // third vantage point (alongside domestic and overseas IP services) and
+        // only displays it masked. Same-origin only, never shared with others.
+        clientIp: request.headers.get('CF-Connecting-IP') ?? null,
         tlsVersion: cf.tlsVersion ?? null,
         tlsCipher: cf.tlsCipher ?? null,
         httpProtocol: cf.httpProtocol ?? null,

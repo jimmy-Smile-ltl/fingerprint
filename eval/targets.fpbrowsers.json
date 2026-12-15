@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "_comment": "指纹浏览器 vs 普通浏览器对比。开源侧实测 Camoucat（原 Camoufox）；普通浏览器基线一并纳入。运行：python eval/evaluate.py run --config eval/targets.fpbrowsers.json",
+  "defaults": {
+    "runs": 2,
+    "timeoutSec": 90,
+    "tls": true,
+    "tlsTimeoutSec": 8
+  },
+  "targets": [
+    {
+      "id": "chrome",
+      "label": "Chrome（本机，干净基线）",
+      "category": "ordinary",
+      "kind": "chromium-exec",
+      "executable": "chrome",
+      "headless": false
+    },
+    {
+      "id": "edge",
+      "label": "Edge（本机，干净基线）",
+      "category": "ordinary",
+      "kind": "chromium-exec",
+      "executable": "edge",
+      "headless": false
+    },
+    {
+      "id": "pw-chromium",
+      "label": "Playwright Chromium（自动化基线）",
+      "category": "ordinary",
+      "kind": "playwright",
+      "browser": "chromium",
+      "headless": true
+    },
+    {
+      "id": "pw-firefox",
+      "label": "Playwright Firefox（自动化基线）",
+      "category": "ordinary",
+      "kind": "playwright",
+      "browser": "firefox",
+      "headless": true
+    },
+    {
+      "id": "camoucat-win",
+      "label": "Camoucat（Camoufox 后继）· 声明 Windows",
+      "category": "fingerprint",
+      "kind": "camoucat",
+      "executable": "%LOCALAPPDATA%/camoufox/camoufox/Cache/browsers/official/152.0.4-beta.28-386fc2f4/camoufox.exe",
+      "os": "windows",
+      "locale": "zh-CN",
+      "headless": true,
+      "canvasNoise": false,
+      "webgl": ["Google Inc. (NVIDIA)", "ANGLE (NVIDIA, NVIDIA GeForce GTX 980 Direct3D11 vs_5_0 ps_5_0), or similar"],
+      "group": "camoucat",
+      "profile": "win"
+    },
+    {
+      "id": "camoucat-linux",
+      "label": "Camoucat（Camoufox 后继）· 声明 Linux",
+      "category": "fingerprint",
+      "kind": "camoucat",
+      "executable": "%LOCALAPPDATA%/camoufox/camoufox/Cache/browsers/official/152.0.4-beta.28-386fc2f4/camoufox.exe",
+      "os": "linux",
+      "locale": "en-US",
+      "headless": true,
+      "group": "camoucat",
+      "profile": "linux"
+    },
+    {
+      "id": "camoucat-macos",
+      "label": "Camoucat（Camoufox 后继）· 声明 macOS",
+      "category": "fingerprint",
+      "kind": "camoucat",
+      "executable": "%LOCALAPPDATA%/camoufox/camoufox/Cache/browsers/official/152.0.4-beta.28-386fc2f4/camoufox.exe",
+      "os": "macos",
+      "locale": "en-US",
+      "headless": true,
+      "group": "camoucat",
+      "profile": "macos"
+    }
+  ]
+}

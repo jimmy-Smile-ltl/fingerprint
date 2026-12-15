@@ -29,10 +29,13 @@ so headless code emits a fingerprint identical to your real browser.
 
 - **Six core dimensions** (`all_fp.js`): Canvas (basic + advanced), WebGL (hardware params + shader pixels),
   Audio, Fonts, Hardware, Timezone — works in both browser and Node.js
-- **28-dimension coverage**: core six plus WebGL2/WebGPU, WebRTC, Client Hints, plugins/extensions,
-  media/voice, permissions/storage, battery/sensors, codecs/DRM, CSS/DOM, JS engine, screen & vendor,
-  expanded fonts/Canvas, content blockers, tamper self-check, automation markers, consistency checks
-  and behavior sampling
+- **31-dimension coverage**: core six plus WebGL2/WebGPU, WebRTC, Client Hints, plugins/extensions,
+  media/voice, permissions/storage, battery/sensors (with battery coherence checks and capability
+  probes), codecs/DRM, CSS/DOM, JS engine, screen & vendor, expanded fonts/Canvas (with WebGL/Audio
+  repeat-render noise checks), content blockers, cross-realm consistency (iframe/Worker/OffscreenCanvas),
+  UA proprietary properties, IP/timezone/language matching (ip111-style multi-vantage egress IP: domestic /
+  overseas / Cloudflare edge / Google reachability, online, opt-out), tamper self-check (37 probes),
+  automation markers (including FingerprintJS BotD-style signals), consistency checks and behavior sampling
 - **Visual collection page** (`test_fp.html`): open in browser → auto-collect → grouped dimension nav →
   one-click copy/download of the report
 - **Dimension nav + rich explanations**: each dimension includes multi-paragraph principles and "how to read it" notes; a coverage map documents the L1–L6 layers
@@ -45,6 +48,10 @@ so headless code emits a fingerprint identical to your real browser.
 - **Device presets / env vars**: `--preset macos-chrome` or `FP_GPU_VENDOR=...` for quick device-profile switching
 - **Static-deploy ready**: `npm run build:pages` produces a self-contained `dist/` (vendored md5) for Cloudflare Pages
   or any static host
+- **External evaluation harness** (`eval/`): launches or attaches to targets from outside the browser
+  (local Chrome, Edge, Playwright, Patchright, CDP, manual import), collects the same 31-dimension page and
+  compares ordinary browsers with fingerprint browsers on completeness / stability / consistency (including
+  the multi-vantage `ip-route` split-tunnel check) / stealth / isolation plus TLS/JA3 — see [eval/README.md](eval/README.md)
 - **Self-contained cases**: runnable real-world examples under `cases/`
 
 ## Structure
@@ -60,6 +67,7 @@ fingerprint/
 ├── test_e2e_ruishu.py       # Ruishu WAF end-to-end research script (Python)
 ├── index.js                 # Legacy browser demo (depends on fingerprintjs2 CDN)
 ├── core/                    # Per-dimension standalone modules (canvasFP/webglFP/audioFP/netFP)
+├── eval/                    # External fingerprint evaluation harness (ordinary vs fingerprint browsers)
 ├── cases/                   # Real-world cases (one directory per case)
 ├── vendor/                  # Vendored blueimp-md5 (no runtime CDN dependency)
 ├── worker/index.js          # Workers entry: static assets + /api/tls edge metadata
@@ -71,7 +79,7 @@ fingerprint/
 ├── deploy/sitemap.xml       # Sitemap (canonical /)
 ├── docs/og-image.png        # 1200×630 social preview
 ├── docs/og-card.html        # OG card source (re-renderable)
-├── docs/fpjs-borrow.md      # Item-by-item comparison with FingerprintJS (borrowed / not borrowed / license)
+├── docs/fpjs-borrow.md      # Item-by-item comparison with FingerprintJS / BotD / ip111 (borrowed / not borrowed / license)
 ├── wrangler.toml            # Workers static assets (`npx wrangler deploy`)
 └── wrangler.pages.toml      # Pages CLI deploy (optional)
 ```
@@ -116,6 +124,21 @@ const result = await fp.getFingerprint();
 ```
 
 > 💡 See `cases/01_parity_demo/` for a complete runnable example.
+
+### 4. External evaluation harness (`eval/`)
+
+Instead of building a fingerprint browser, evaluate it from the outside: launch local Chrome/Edge,
+Playwright, Patchright, or attach to any fingerprint browser via CDP / manual report import, collect the
+same 31-dimension page and compare.
+
+```bash
+python eval/evaluate.py list                      # targets and availability
+python eval/evaluate.py run --runs 2 --open       # run default targets and open the report
+```
+
+Output: `eval/runs/<session>/report.html` (comparison matrix, five axes, per-rule findings, isolation
+matrix, TLS/JA3). Full documentation: [eval/README.md](eval/README.md); open-source / free fingerprint
+browser survey, test results and selection guide: [eval/fpbrowsers.md](eval/fpbrowsers.md).
 
 ## API Overview
 
@@ -216,7 +239,7 @@ Case overview:
 4. **toString camouflage** — hijack `Function.prototype.toString` to return `[native code]`
 5. **Verify** — browser vs Node comparison, dimension by dimension (`test_fp_node.js`)
 
-## Expanded fingerprint coverage (28 dimensions)
+## Expanded fingerprint coverage (31 dimensions)
 
 Results are grouped in the UI. Supplemental signals are deliberately **not** part of the core
 `visitorId`, so the browser ↔ Node parity demo remains stable.
@@ -228,10 +251,13 @@ Results are grouped in the UI. Supplemental signals are deliberately **not** par
 | Environment | Screen & vendor — `availWidth/availHeight` frame vs resolution, `availTop/Left`, color depth, multi-screen, orientation, browser vendor from private globals, `AudioContext.baseLatency` (WebKit only) |
 | Environment | legacy plugins / MIME types and their hash; only built-in PDF plugins — **installed extensions cannot be enumerated** |
 | Environment | WebRTC ICE, media devices, speech voices, permissions/storage, battery/sensors |
-| Environment | codecs/DRM, CSS/DOM media features, JS-engine quirks, expanded fonts (94 + preset serif/sans/mono/system widths), extra Canvas renders |
+| Environment | codecs/DRM, CSS/DOM media features, JS-engine quirks, expanded fonts (94 candidates measured by canvas + DOM, borderline ones reported as uncertain + preset serif/sans/mono/system widths), extra Canvas renders plus WebGL `readPixels` / OfflineAudioContext repeat-render noise checks |
+| Environment | UA proprietary properties — `navigator.vendor` / `productSub` / `appVersion` / `oscpu` / `buildID`, `userAgentData`, `window.chrome`, `pdfViewerEnabled` checked against the claimed engine |
+| Environment | IP / timezone / language — optional online lookup (ipwho.is → geojs.io → ip-api.com → ipinfo.io, ~4 s timeout, `?ip=0` disables) compared with the browser IANA timezone, UTC offset and `navigator.language(s)`; borrows ip111.cn's idea and probes a domestic vantage (myip.ipip.net → ip.zxinc.org), an overseas vantage, the same-origin Cloudflare edge `/api/tls` `clientIp`, and Google / Baidu reachability in parallel, comparing the egress IP each vantage sees (split-tunnel detection); IP is masked |
 | Adversarial | content blockers — 17 ad decoys probed via `offsetParent` and a block ratio; says "content filtering exists", not "automation" |
-| Adversarial | tamper self-check — 10 native functions still returning `[native code]` through `Function.prototype.toString`, plus structural traits (`navigator.plugins` [[Class]], `document.all`, prototypes) |
-| Adversarial | Farbling / WebGL interception / UA reduction, automation markers (webdriver/CDP/Headless), UA-vs-CH/platform/timezone consistency |
+| Adversarial | cross-realm consistency — same-origin iframe, Worker and OffscreenCanvas compared with the main world across 20+ fields (UA / platform / languages / timezone / Canvas / WebGL); catches main-world-only JS patches |
+| Adversarial | tamper self-check — 37 probes: core natives, Canvas/WebGL/Audio methods, Navigator/Screen getters, Intl and prototype structure still returning `[native code]` through `Function.prototype.toString`, plus `navigator.plugins` [[Class]], `document.all`, prototype chain and navigator own-vs-prototype keys |
+| Adversarial | Farbling / WebGL interception / UA reduction, automation markers (webdriver/CDP/Headless) plus FingerprintJS BotD-style signals — document/documentElement injection props, `window.process` (Electron), `window.external` (Sequentum), eval length, `Function.prototype.bind`, plugins/MIME prototypes, notification permission inconsistency, rtt=0, 0×0 window, WebGL Mesa OffScreen, summarized in `botKinds`; UA-vs-CH/platform/timezone/multi-vantage-IP consistency |
 | Behavior | local-only pointer path length, average/peak speed, clicks, keys, touches, scrolls |
 
 **Plugin / extension limitation**: `navigator.plugins` and `mimeTypes` expose legacy built-in
@@ -245,13 +271,19 @@ Detection dimensions (automation, anti-fingerprinting, consistency, WebGL softwa
 annotate an **expected value** on every row. Only strong signals (WebDriver, headless UA,
 injected/CDC markers, Farbling) highlight a row in red and count toward the nav's anomaly total.
 Browser capability and privacy differences — unreadable Unmasked GPU info, software rendering —
-are amber hints, not automation evidence. Window `outer/inner` sizes are display-only: page zoom,
-DPI, fullscreen and DevTools commonly make `inner > outer`.
+are amber hints, not automation evidence. Window `outer/inner` sizes are mostly display-only: page zoom,
+DPI, fullscreen and DevTools commonly make `inner > outer`; only loose geometry checks are emitted
+(outer window no more than ~12% larger than the usable area, inner ≤ outer, non-negative window position)
+and they are amber hints only.
 
 **Battery fingerprint**: the Battery Status API exposes level, charging state and charge/discharge
 times, which sites commonly use as an environment signal. Levels outside 0–100%, negative or NaN
-times are red anomalies; `charging / 100% / charge 0s / discharge ∞` is common on plugged-in
-desktops and is also a default in some VMs/headless environments, so it is only an amber hint.
+times are red anomalies; coherence is also checked (charging → discharge time is ∞; not charging →
+charge time is ∞), along with the `BatteryManager` object type and event handlers;
+`charging / 100% / charge 0s / discharge ∞` is common on plugged-in desktops and is also a default in
+some VMs/headless environments, so it is only an amber hint. The dimension also records navigator
+capability probes (bluetooth / usb / hid / serial / nfc / wakeLock / share …) and NetworkInformation
+(effectiveType / rtt / downlink).
 
 ### Fingerprint version (comparability of visitorId)
 

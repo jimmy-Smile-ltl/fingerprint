@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>浏览器指纹实验室 — Canvas · WebGL · JA3 · Node.js 补环境</title>
-<meta name="description" content="本地运行的浏览器指纹检测与 Node.js 补环境工具：覆盖 Canvas、WebGL/WebGPU、Audio、字体、Client Hints、WebRTC、插件/MIME、JA3/TLS 等 28 个维度，附 19 个反爬实战案例。">
+<meta name="description" content="本地运行的浏览器指纹检测与 Node.js 补环境工具：覆盖 Canvas、WebGL/WebGPU、Audio、字体、Client Hints、WebRTC、插件/MIME、JA3/TLS 等 31 个维度，附 19 个反爬实战案例。">
 <meta name="keywords" content="浏览器指纹, Canvas 指纹, WebGL 指纹, Audio 指纹, 字体指纹, JA3, TLS 指纹, 反爬, Node.js 补环境, 瑞数, Akamai, Cloudflare, h5st, a_bogus, Browser Fingerprinting">
 <meta name="author" content="JimmySmile">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
@@ -17,18 +17,18 @@
 <meta property="og:site_name" content="浏览器指纹实验室">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:url" content="https://fingerprint.jimmysmileltl.workers.dev/">
-<meta property="og:title" content="浏览器指纹实验室 — 28 个维度与 Node.js 补环境">
-<meta property="og:description" content="本地检测 Canvas、WebGL/WebGPU、Audio、字体、WebRTC、插件/MIME、JA3/TLS 等 28 个浏览器指纹维度，并提供可复现的 Node.js 补环境与 19 个反爬案例。">
+<meta property="og:title" content="浏览器指纹实验室 — 31 个维度与 Node.js 补环境">
+<meta property="og:description" content="本地检测 Canvas、WebGL/WebGPU、Audio、字体、WebRTC、插件/MIME、JA3/TLS 等 31 个浏览器指纹维度，并提供可复现的 Node.js 补环境与 19 个反爬案例。">
 <meta property="og:image" content="https://fingerprint.jimmysmileltl.workers.dev/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="浏览器指纹实验室：28 个浏览器指纹维度与 Node.js 补环境">
+<meta property="og:image:alt" content="浏览器指纹实验室：31 个浏览器指纹维度与 Node.js 补环境">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="浏览器指纹实验室 — 28 个维度与 Node.js 补环境">
-<meta name="twitter:description" content="本地检测 28 个浏览器指纹维度，附 Node.js 补环境、TLS/JA3 工具与 19 个反爬案例。">
+<meta name="twitter:title" content="浏览器指纹实验室 — 31 个维度与 Node.js 补环境">
+<meta name="twitter:description" content="本地检测 31 个浏览器指纹维度，附 Node.js 补环境、TLS/JA3 工具与 19 个反爬案例。">
 <meta name="twitter:image" content="https://fingerprint.jimmysmileltl.workers.dev/og-image.png">
-<meta name="twitter:image:alt" content="浏览器指纹实验室：28 个浏览器指纹维度与 Node.js 补环境">
+<meta name="twitter:image:alt" content="浏览器指纹实验室：31 个浏览器指纹维度与 Node.js 补环境">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -36,7 +36,7 @@
   "name": "浏览器指纹实验室",
   "alternateName": "Browser Fingerprint Lab",
   "url": "https://fingerprint.jimmysmileltl.workers.dev/",
-  "description": "本地运行的浏览器指纹检测与 Node.js 补环境工具，覆盖 Canvas、WebGL/WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、自动化检测等 28 个维度。",
+  "description": "本地运行的浏览器指纹检测与 Node.js 补环境工具，覆盖 Canvas、WebGL/WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、自动化检测等 31 个维度。",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Any",
   "browserRequirements": "Requires JavaScript; supports modern Chrome, Edge, Firefox and Safari.",
@@ -69,7 +69,7 @@
       "name": "浏览器指纹检测会上传我的数据吗？",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "不会。本页的指纹计算全部在浏览器本地完成，报告只保存在本地，设备数据不上传。"
+        "text": "不会。指纹计算全部在浏览器本地完成，报告只保存在本地；对外请求只来自「IP / 时区 / 语言」维度：出口 IP 归属地（ipwho.is → geojs.io → ip-api.com → ipinfo.io）、国内视点（myip.ipip.net → ip.zxinc.org）、Google / Baidu 连通性探针，以及部署环境下的同源 Cloudflare 边缘 /api/tls（只查询 IP 与地点，不上传任何指纹；URL 加 ?ip=0 可关闭全部在线检测）。"
       }
     },
     {
@@ -773,9 +773,9 @@
     <div class="masthead-main">
       <div>
         <h1>浏览器指纹实验室</h1>
-        <p class="lede">一次采集，覆盖核心六维，以及 WebGL2/WebGPU、WebRTC、Client Hints、插件与扩展、媒体与权限、编解码、屏幕与品牌、内容拦截器、篡改自检、自动化检测、一致性检测和行为采样等 28 个维度。全部计算在本地完成。</p>
+        <p class="lede">一次采集，覆盖核心六维，以及 WebGL2/WebGPU、WebRTC、Client Hints、插件与扩展、媒体与权限、编解码、屏幕与品牌、内容拦截器、跨上下文一致性、UA 专有属性、IP/时区/语言匹配、电池校验、篡改自检、自动化检测、一致性检测和行为采样等 31 个维度。除多视点 IP 检测（?ip=0 可关闭）外，指纹计算全部在本地完成。</p>
       </div>
-      <div class="stamp">仅本地运行<br>数据不上传</div>
+      <div class="stamp">本地计算为主<br>IP 查询可关闭</div>
     </div>
   </header>
 
@@ -1807,7 +1807,7 @@ updateFunToString(Document);
   <section class="about-site" aria-labelledby="about-title">
     <div>
       <h2 id="about-title">关于浏览器指纹实验室</h2>
-      <p>浏览器指纹实验室是一个本地优先的浏览器指纹检测与 JavaScript 补环境研究工具。一次采集覆盖 Canvas、WebGL/WebGL2、WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、编解码、内容拦截器与篡改自检等 28 个维度，并提供可复现的 Node.js 补环境方案。所有指纹计算在浏览器本地完成，设备数据不会上传。</p>
+      <p>浏览器指纹实验室是一个本地优先的浏览器指纹检测与 JavaScript 补环境研究工具。一次采集覆盖 Canvas、WebGL/WebGL2、WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、编解码、内容拦截器、跨上下文一致性、UA 专有属性、IP/时区/语言匹配、电池校验与篡改自检等 31 个维度，并提供可复现的 Node.js 补环境方案。除可关闭的多视点 IP 检测（URL 加 ?ip=0）外，所有指纹计算在浏览器本地完成，设备指纹不会上传。</p>
       <p>项目适合用于浏览器指纹学习、反爬与风控环境一致性排查、JS 逆向补环境验证。案例覆盖瑞数、Akamai、Cloudflare、AWS WAF、加速乐等挑战层，以及 h5st、a_bogus、x-s、x-zse-96 等签名参数；GitHub 仓库包含 19 个 L1–L6 案例、TLS/JA3 ClientHello 捕获工具、<code>fp_env_patch.js</code> 原型链补环境与浏览器/Node.js visitorId 对照 demo。</p>
       <div class="about-links">
         <a href="https://github.com/jimmy-Smile-ltl/fingerprint" target="_blank" rel="noopener">GitHub 仓库</a>
@@ -1820,7 +1820,7 @@ updateFunToString(Document);
       <h3>常见问题</h3>
       <details>
         <summary>浏览器指纹检测会上传我的数据吗？</summary>
-        <p>不会。本页的指纹计算全部在浏览器本地完成，报告只保存在本地，设备数据不上传。</p>
+        <p>不会。指纹计算全部在浏览器本地完成，报告只保存在本地；对外请求只来自「IP / 时区 / 语言」维度：出口 IP 归属地（ipwho.is → geojs.io → ip-api.com → ipinfo.io）、国内视点（myip.ipip.net → ip.zxinc.org）、Google / Baidu 连通性探针，以及部署环境下的同源 Cloudflare 边缘 /api/tls（只查询 IP 与地点，不上传任何指纹；URL 加 ?ip=0 可关闭全部在线检测）。</p>
       </details>
       <details>
         <summary>能采集已安装的浏览器扩展列表吗？</summary>
@@ -2171,10 +2171,11 @@ const DIM_EXPLAIN = {
   automation: {
     more: [
       '站点从显式标记（webdriver）、协议痕迹（CDP/Selenium）、环境线索（Headless/软件渲染/插件）和行为四层识别自动化。',
+      '同步借鉴 FingerprintJS BotD 的信号：document/documentElement 注入属性、window.process（Electron）、window.external（Sequentum）、eval.toString().length、Function.prototype.bind、plugins/MIME 原型、通知权限不一致、rtt=0、0×0 窗口与 WebGL Mesa OffScreen。',
       '单点命中不一定是机器人，开发工具、测试环境、隐私插件都可能触发；因此强信号红色、环境相关弱信号黄色。'
     ],
     details: [
-      'WebDriver、Headless UA、注入/CDC 标记是强信号。',
+      'WebDriver、Headless UA、注入/CDC 标记与 BotD 同款信号属于强信号。',
       '软件渲染、焦点、插件数量属于环境提示，需结合其他信号判断。',
       '窗口外/内尺寸受页面缩放、DPI、全屏与 DevTools 影响，仅展示，不参与判定。',
       '红色 = 明确异常；黄色 = 环境差异，不代表一定是恶意爬虫。'
@@ -2663,6 +2664,67 @@ function makeConsistencyDim(c, s) {
     }
   } catch (error) { /* ignore */ }
 
+  // Proprietary navigator properties vs UA
+  const traits = s.uaTraits || {};
+  if (traits.available) {
+    const traitIssues = Array.isArray(traits.issues) ? traits.issues : [];
+    traitIssues.forEach(function(issue) {
+      add('专有属性 · ' + issue.title, issue.detail || '—', '与 UA 一致', issue.level === 'bad' ? 'bad' : 'warn');
+    });
+    if (!traitIssues.length) {
+      add('专有属性 vs UA', 'vendor / productSub / oscpu / buildID / userAgentData 一致', '与 UA 一致', '');
+    }
+  }
+
+  // Cross-realm consistency (iframe / Worker / OffscreenCanvas)
+  const realm = s.crossRealm || {};
+  if (realm.available) {
+    const realmMismatches = Array.isArray(realm.mismatches) ? realm.mismatches : [];
+    if (!realmMismatches.length) {
+      add('跨上下文一致性', '主世界 / iframe / Worker / OffscreenCanvas 一致（' + (realm.checked || 0) + ' 项）', '一致', '');
+    } else {
+      realmMismatches.slice(0, 8).forEach(function(item) {
+        add('跨上下文 · ' + item.scope + ' · ' + item.field, String(item.main) + ' ↔ ' + String(item.other), '与主世界一致', 'bad');
+      });
+      if (realmMismatches.length > 8) {
+        add('跨上下文 · 其余不一致', (realmMismatches.length - 8) + ' 项未列出', '与主世界一致', 'bad');
+      }
+    }
+  }
+
+  // IP geolocation vs timezone / language
+  const ipInfo = s.ipLocale || {};
+  if (ipInfo.available) {
+    const tzText = (ipInfo.ipTimeZone || '—') + ' / 浏览器 ' + (ipInfo.browserTimeZone || '—');
+    if (ipInfo.timeZoneMatch === 'exact') add('IP 时区 vs 浏览器时区', tzText, '一致', '');
+    else if (ipInfo.timeZoneMatch === 'offset') add('IP 时区 vs 浏览器时区', tzText, '一致（同 UTC 偏移）', 'warn');
+    else if (ipInfo.timeZoneMatch === 'mismatch') {
+      add('IP 时区 vs 浏览器时区', tzText + '（偏移 ' + ipInfo.ipOffsetMinutes + ' vs ' + ipInfo.browserOffsetMinutes + ' min）', '一致', 'warn');
+    }
+    const langText = (ipInfo.countryCode || '—') + ' / ' + (ipInfo.languagePrimary || '—');
+    if (ipInfo.languageMatch === 'match') add('IP 国家 vs 浏览器语言', langText, '一致', '');
+    else if (ipInfo.languageMatch === 'partial') add('IP 国家 vs 浏览器语言', langText + '（语言列表含匹配）', '一致', 'warn');
+    else if (ipInfo.languageMatch === 'mismatch') {
+      add('IP 国家 vs 浏览器语言', langText + '，期望 ' + (ipInfo.expectedLanguages || []).join('/'), '一致', 'warn');
+    }
+    const ipRoute = ipInfo.route || {};
+    const pairLabel = {same:'相同', different:'不同', 'family-differs':'地址族不同', unknown:'—'};
+    if (ipRoute.routeConsistent === true) {
+      add('出口 IP 多视点一致性', '国内 / 海外 视点看到同一 IP', '同一出口', '');
+    } else if (ipRoute.routeConsistent === false) {
+      add('出口 IP 多视点一致性', '国内↔海外 ' + (pairLabel[ipRoute.domesticVsOverseas] || '—')
+        + ' · CF↔国内 ' + (pairLabel[ipRoute.cloudflareVsDomestic] || '—')
+        + ' · CF↔海外 ' + (pairLabel[ipRoute.cloudflareVsOverseas] || '—'),
+        '同一出口（分流/代理规则会让不同视点看到不同 IP）', 'warn');
+    }
+  }
+
+  // Window geometry checks (weak hints only)
+  const envD = s.envDetails || {};
+  (envD.geometryChecks || []).forEach(function(check) {
+    add('窗口几何 · ' + check.name, check.detail || '—', '合理', check.ok ? '' : 'warn');
+  });
+
   const red = rows.filter(function(row) { return row.b; }).length;
   const amber = rows.filter(function(row) { return row.w; }).length;
   return {
@@ -2806,7 +2868,8 @@ function makeSupplementalDims(s) {
       {k:'语音数量', v:s.speech.count || 0, expected:'≥1 个语音', w:(s.speech.count || 0) === 0},
       {k:'本地语音', v:s.speech.localCount || 0},
       {k:'语言数量', v:(s.speech.languages || []).length},
-      {k:'语言', v:(s.speech.languages || []).slice(0, 10).join(', ') || '—'}
+      {k:'语言', v:(s.speech.languages || []).slice(0, 10).join(', ') || '—'},
+      {k:'等待 / 稳定', v:(s.speech.waitedMs == null ? '—' : s.speech.waitedMs + ' ms') + ' · ' + (s.speech.settled ? '已稳定' : '未稳定') + (s.speech.repeatable === false && (s.speech.count || 0) > 0 ? '（重复读取变化）' : ''), expected:'voiceschanged 后稳定', w:s.speech.repeatable === false && (s.speech.count || 0) > 0}
     ] : [{k:'状态', v:'不可用（浏览器不支持 speechSynthesis）', w:1}],
     extra: s.speech && s.speech.sample && s.speech.sample.length
       ? `<div class="font-chips">${s.speech.sample.map(function(v){return `<span class="font-chip">${escapeHtml(v)}</span>`;}).join('')}</div>` : ''
@@ -2864,8 +2927,17 @@ function makeSupplementalDims(s) {
       {k:'充电时间', v:battery ? battery.chargingTimeText : '—', expected:'≥0 或 ∞', b:!!battery && !battery.chargingTimeValid, g:!!battery && battery.chargingTimeValid},
       {k:'放电时间', v:battery ? battery.dischargingTimeText : '—', expected:'≥0 或 ∞', b:!!battery && !battery.dischargingTimeValid, g:!!battery && battery.dischargingTimeValid},
       {k:'默认插电模式', v:battery ? (batteryDefault ? '是（台式机/虚拟机常见）' : '否') : '—', expected:'否（仅弱提示）', w:batteryDefault, g:!!battery && !batteryDefault},
+      ...(battery && Array.isArray(battery.checks) ? battery.checks.map(function(check) {
+        return {k:'电池校验 · ' + check.name, v:(check.ok ? '正常' : '异常') + ' · ' + (check.detail || ''), expected:'正常', w:!check.ok};
+      }) : []),
       ...(bs.batteryError ? [{k:'电池错误', v:bs.batteryError, expected:'无', w:true}] : []),
       {k:'传感器', v:sensorNames.length ? sensorNames.join(', ') : '—'},
+      {k:'能力接口', v:Object.keys(bs.capabilities || {}).filter(function(key) { return bs.capabilities[key]; }).join(', ') || '—'},
+      {k:'网络信息', v:bs.connection
+          ? ([bs.connection.effectiveType, bs.connection.rtt == null ? null : bs.connection.rtt + ' ms',
+              bs.connection.downlink == null ? null : bs.connection.downlink + ' Mbps',
+              bs.connection.saveData == null ? null : 'saveData ' + bs.connection.saveData].filter(Boolean).join(' · ') || '—')
+          : '未提供'},
       {k:'游戏手柄', v:bs.gamepads == null ? '—' : bs.gamepads},
       {k:'触摸点', v:bs.maxTouchPoints == null ? '—' : bs.maxTouchPoints}
     ] : [{k:'状态', v:'不可用', expected:'可用', w:1}]
@@ -2932,7 +3004,18 @@ function makeSupplementalDims(s) {
       {k:'多屏', v:env.isExtended == null ? '未提供' : yesNo(env.isExtended)},
       {k:'屏幕方向', v:env.orientation ? (env.orientation.type + ' · ' + env.orientation.angle + '°') : '未提供'},
       {k:'浏览器品牌', v:flavors.length ? flavors.join(', ') : '未识别到私有全局'},
-      {k:'baseLatency', v:env.baseLatency == null ? '未读取' : env.baseLatency, expected:'WebKit 才读取'}
+      {k:'baseLatency', v:env.baseLatency == null ? '未读取' : env.baseLatency, expected:'WebKit 才读取'},
+      ...(env.window ? [
+        {k:'外窗口', v:(env.window.outerWidth == null ? '—' : env.window.outerWidth) + '×' + (env.window.outerHeight == null ? '—' : env.window.outerHeight)},
+        {k:'内窗口', v:(env.window.innerWidth == null ? '—' : env.window.innerWidth) + '×' + (env.window.innerHeight == null ? '—' : env.window.innerHeight)},
+        {k:'窗口位置', v:(env.window.screenX == null ? '—' : env.window.screenX) + ', ' + (env.window.screenY == null ? '—' : env.window.screenY)},
+        {k:'可视视口', v:env.window.visualViewport
+            ? (env.window.visualViewport.width + '×' + env.window.visualViewport.height + ' · ×' + env.window.visualViewport.scale)
+            : '未提供'}
+      ] : []),
+      ...((env.geometryChecks || []).map(function(check) {
+        return {k:'几何 · ' + check.name, v:check.detail, expected:'合理', w:!check.ok};
+      }))
     ] : [{k:'状态', v:'不可用', w:1}]
   });
 
@@ -2963,6 +3046,8 @@ function makeSupplementalDims(s) {
     rows: s.fontsExpanded && s.fontsExpanded.available ? [
       {k:'候选字体', v:s.fontsExpanded.candidateCount},
       {k:'已安装', v:s.fontsExpanded.installedCount + ' 个'},
+      {k:'不确定（画布/DOM 不一致）', v:(s.fontsExpanded.uncertainCount || 0) + ' 个' + (s.fontsExpanded.uncertainCount ? ' · ' + s.fontsExpanded.uncertain.slice(0, 6).join(', ') : ''), expected:'0 个'},
+      {k:'测量方法', v:s.fontsExpanded.method || 'canvas'},
       ...(s.fontsExpanded.preferences ? Object.keys(s.fontsExpanded.preferences).map(function(key) {
         return {k:'宽度 · ' + key, v:String(s.fontsExpanded.preferences[key]) + ' px', expected:'受缩放影响'};
       }) : [])
@@ -2982,6 +3067,14 @@ function makeSupplementalDims(s) {
       {k:'文字稳定', v:s.canvasExtra.text ? yesNo(s.canvasExtra.text.stable) : '—'},
       {k:'形状/混合哈希', v:s.canvasExtra.shapes ? s.canvasExtra.shapes.hash : '—', h:1},
       {k:'形状稳定', v:s.canvasExtra.shapes ? yesNo(s.canvasExtra.shapes.stable) : '—'},
+      {k:'WebGL 重复渲染', v:s.canvasExtra.webgl
+          ? (s.canvasExtra.webgl.hash == null ? '不可用' : (s.canvasExtra.webgl.stable ? '稳定（' + s.canvasExtra.webgl.hash + '）' : '每次不同（噪声）'))
+          : '不可用',
+        expected:'稳定', w:!!s.canvasExtra.webgl && s.canvasExtra.webgl.hash != null && !s.canvasExtra.webgl.stable},
+      {k:'Audio 重复渲染', v:s.canvasExtra.audio
+          ? (s.canvasExtra.audio.hash == null ? '不可用' : (s.canvasExtra.audio.stable ? '稳定（' + shortHash(s.canvasExtra.audio.hash) + '）' : '每次不同（噪声）'))
+          : '不可用',
+        expected:'稳定', w:!!s.canvasExtra.audio && s.canvasExtra.audio.hash != null && !s.canvasExtra.audio.stable},
       ...Object.keys(s.canvasExtra.metrics || {}).map(function(k){return {k:'宽度 ' + k, v:String(s.canvasExtra.metrics[k])};})
     ] : [{k:'状态', v:'不可用', w:1}]
   });
@@ -2995,15 +3088,17 @@ function makeSupplementalDims(s) {
     : automationWarnings ? (automationWarnings + ' 项提示') : '符合预期';
   let automationNote = '';
   if (a && automationIssues) {
-    automationNote = '红色 = 明确的自动化痕迹（WebDriver、Headless UA、注入/CDC 标记）。黄色 = 环境相关弱信号，不单独代表自动化；开发工具、缩放、远程桌面和移动浏览器都可能触发。';
+    automationNote = '红色 = 明确的自动化痕迹（WebDriver、Headless UA、注入/CDC 标记，以及 BotD 同款信号：通知权限不一致、rtt=0、eval 长度异常、plugins/MIME 原型异常、window.process 等）。黄色 = 环境相关弱信号，不单独代表自动化；开发工具、缩放、远程桌面和移动浏览器都可能触发。';
   } else if (a && automationWarnings) {
     automationNote = '黄色 = 环境相关弱信号，不单独代表自动化。软件渲染也会出现在禁用 GPU、远程桌面或虚拟机中。';
   }
+  const autoMarkerList = [].concat(a ? (a.markers || []) : [], a ? (a.patternMarkers || []) : []);
+  const autoDocumentList = [].concat(a ? (a.documentMarkers || []) : [], a ? (a.cdcMarkers || []) : []);
   dims.push({
     id: 'automation', group: '对抗与行为', label: '自动化检测', tag: 'Auto', cat: 'detect',
     alert: automationIssues > 0,
     summary: automationSummary,
-    principle: 'webdriver 标记、CDP/Selenium 注入痕迹、Headless UA 属于强信号；软件渲染、插件与语言数量属于环境弱信号。窗口外/内尺寸受缩放、DPI 与 DevTools 影响，仅作诊断展示。',
+    principle: 'webdriver 标记、CDP/Selenium 注入痕迹、Headless UA 属于强信号；并借鉴 FingerprintJS BotD 增加 document/documentElement 标记、window.process（Electron）、window.external（Sequentum）、eval 长度、Function.prototype.bind、plugins/MIME 原型、通知权限不一致、rtt=0、0×0 窗口与 WebGL Mesa OffScreen 等信号。软件渲染、插件与语言数量属于环境弱信号。窗口外/内尺寸受缩放、DPI 与 DevTools 影响，仅作诊断展示。',
     note: automationNote,
     two: true,
     rows: a ? [
@@ -3012,12 +3107,19 @@ function makeSupplementalDims(s) {
       {k:'window.chrome', v:yesNo(a.chromeObject), expected:a.chromium ? '通常存在（Chrome/Edge）' : '不适用（非 Chromium）', w:a.chromium && !a.chromeObject, g:!a.chromium || a.chromeObject},
       {k:'插件数量', v:a.pluginCount == null ? '—' : a.pluginCount, expected:a.chromium ? '≥1（部分环境为 0）' : '不适用', w:a.chromium && a.pluginCount === 0, g:!a.chromium || a.pluginCount > 0},
       {k:'语言数量', v:a.languageCount == null ? '—' : a.languageCount, expected:'≥1', w:!a.languageCount, g:!!a.languageCount},
-      {k:'通知权限', v:a.notificationPermission, expected:'任意状态'},
+      {k:'通知权限', v:(a.notificationPermission || '—') + (a.notificationState ? ' / 查询 ' + a.notificationState : ''), expected:'permission 与 permissions.query 一致', b:a.notificationInconsistent === true, g:a.notificationInconsistent === false},
       {k:'窗口尺寸', v:`外 ${a.outerWidth == null ? '—' : a.outerWidth}×${a.outerHeight == null ? '—' : a.outerHeight} / 内 ${a.innerWidth == null ? '—' : a.innerWidth}×${a.innerHeight == null ? '—' : a.innerHeight}`, expected:'仅展示（缩放/DPI/DevTools 会使内大于外）'},
       {k:'页面焦点', v:a.hasFocus == null ? '—' : yesNo(a.hasFocus), expected:'页面可见时为是', w:a.hasFocus === false && document.visibilityState === 'visible'},
-      {k:'WebGL 渲染器', v:a.webglRenderer || '—', expected:'非软件渲染', w:!!a.softwareRenderer, g:!!a.webglRenderer && !a.softwareRenderer},
-      {k:'注入标记', v:(a.markers || []).join(', ') || '未发现', expected:'未发现', b:(a.markers || []).length > 0, g:(a.markers || []).length === 0},
-      {k:'CDC 标记', v:(a.cdcMarkers || []).join(', ') || '未发现', expected:'未发现', b:(a.cdcMarkers || []).length > 0, g:(a.cdcMarkers || []).length === 0}
+      {k:'WebGL 渲染器', v:(a.webglRenderer || '—') + (a.mesaOffscreen ? ' · Mesa OffScreen' : ''), expected:'非软件渲染 / 非 Mesa OffScreen', w:!!a.softwareRenderer, b:!!a.mesaOffscreen, g:!!a.webglRenderer && !a.softwareRenderer && !a.mesaOffscreen},
+      {k:'注入标记', v:autoMarkerList.join(', ') || '未发现', expected:'未发现', b:autoMarkerList.length > 0, g:autoMarkerList.length === 0},
+      {k:'documentElement 属性', v:(a.documentElementMarkers || []).join(', ') || '未发现', expected:'未发现 selenium / webdriver / driver', b:(a.documentElementMarkers || []).length > 0, g:(a.documentElementMarkers || []).length === 0},
+      {k:'document 标记', v:autoDocumentList.join(', ') || '未发现', expected:'未发现', b:autoDocumentList.length > 0, g:autoDocumentList.length === 0},
+      {k:'process / external', v:(a.process && a.process.present ? 'window.process=' + (a.process.electronVersion ? 'Electron ' + a.process.electronVersion : (a.process.type || '存在')) : '无 window.process') + ' / ' + (a.externalText ? (a.sequentum ? a.externalText : '外部对象正常') : '—'), expected:'无 Electron 进程 / 非 Sequentum', b:!!(a.process && a.process.present && (a.process.type === 'renderer' || a.process.electronVersion)) || !!a.sequentum, g:!(a.process && a.process.present) && !a.sequentum},
+      {k:'eval 长度', v:a.evalLength == null ? '—' : (a.evalLength + (a.evalLengthExpected == null ? '' : '（' + a.engine + ' 预期 ' + a.evalLengthExpected + '）')), expected:'Chromium 33 / Firefox 37', b:a.evalLengthInconsistent === true, g:a.evalLengthInconsistent === false},
+      {k:'Function.prototype.bind', v:a.functionBindOk === false ? '不可用' : '可用', expected:'可用', b:a.functionBindOk === false, g:a.functionBindOk === true},
+      {k:'plugins / mimeTypes 原型', v:(a.pluginsArrayOk === false ? 'plugins 异常' : a.pluginsArrayOk === true ? 'plugins 正常' : 'plugins 未知') + ' / ' + (a.mimeTypesConsistent === false ? 'mimeTypes 不一致' : a.mimeTypesConsistent === true ? 'mimeTypes 一致' : 'mimeTypes 未知'), expected:'符合原型', b:a.pluginsArrayOk === false || a.mimeTypesConsistent === false, g:a.pluginsArrayOk === true && a.mimeTypesConsistent === true},
+      {k:'connection.rtt', v:a.rtt == null ? '—' : String(a.rtt), expected:'桌面端 > 0', b:a.rttZero === true, g:a.rttZero === false && a.rtt != null},
+      {k:'BotD 信号', v:(a.botKinds && a.botKinds.length) ? a.botKinds.join(', ') : '无', expected:'无', b:!!(a.botKinds && a.botKinds.length)}
     ] : [{k:'状态', v:'不可用', expected:'可用', b:1}]
   });
 
@@ -3043,6 +3145,118 @@ function makeSupplementalDims(s) {
       : ''
   });
 
+  // Cross-realm consistency (same-origin iframe / Worker / OffscreenCanvas)
+  const cr = s.crossRealm || {};
+  const crMismatches = Array.isArray(cr.mismatches) ? cr.mismatches : [];
+  dims.push({
+    id: 'cross-realm', group: '对抗与行为', label: '跨上下文一致性', tag: 'Realm', cat: 'detect',
+    alert: crMismatches.length > 0,
+    summary: cr.available
+      ? (crMismatches.length ? (crMismatches.length + ' 项不一致') : ('一致（' + (cr.checked || 0) + ' 项）'))
+      : '不可用',
+    principle: 'JS 注入型指纹补丁通常只改主世界：新建同源 iframe、Worker 与 OffscreenCanvas，读取它们的 navigator / screen / 时区 / Canvas / WebGL，再与主世界逐项比对，可以发现「只补了主框架」。引擎级（C++）补丁应在各上下文中一致。',
+    note: 'Canvas / WebGL 渲染差异如果同时伴随 Canvas 噪声（farbling），属于隐私噪声而非注入；没有噪声却跨上下文不一致才是强信号。',
+    rows: cr.available ? [
+      {k:'iframe 可用', v:yesNo(cr.iframe && cr.iframe.available), expected:'可用', w:!(cr.iframe && cr.iframe.available)},
+      {k:'Worker 可用', v:yesNo(cr.worker && cr.worker.available), expected:'可用', w:!(cr.worker && cr.worker.available)},
+      {k:'OffscreenCanvas', v:yesNo(cr.offscreen && cr.offscreen.supported), expected:'可用'},
+      {k:'比对项', v:cr.checked || 0},
+      ...(crMismatches.length
+        ? crMismatches.map(function(item) {
+            return {k:item.scope + ' · ' + item.field, v:String(item.main) + ' ↔ ' + String(item.other), expected:'与主世界一致', w:1};
+          })
+        : [{k:'结论', v:'主世界 / iframe / Worker / OffscreenCanvas 一致', expected:'一致', g:1}])
+    ] : [{k:'状态', v:cr.reason || '不可用', w:1}]
+  });
+
+  // Proprietary navigator properties vs the claimed UA
+  const ut = s.uaTraits || {};
+  const utProps = ut.props || {};
+  const utIssues = Array.isArray(ut.issues) ? ut.issues : [];
+  dims.push({
+    id: 'ua-traits', group: '扩展环境', label: 'UA 专有属性', tag: 'UA', cat: 'system',
+    alert: (ut.badCount || 0) > 0,
+    summary: ut.available
+      ? (utIssues.length ? (utIssues.length + ' 项与 UA 不符') : '与 UA 一致')
+      : '不可用',
+    principle: 'navigator 上有一批浏览器专有属性（vendor、productSub、oscpu、buildID、appVersion、userAgentData、window.chrome）。很多伪装只改 userAgent / platform，漏掉这些属性，或留下另一个引擎的特征。',
+    note: '缺失 oscpu / buildID 在 Firefox 里可能是隐私设置或精简伪造；Chromium 的 userAgentData / window.chrome 在精简 headless 里可能缺失——都属于弱告警，只有明确矛盾（如 Firefox UA 却带 userAgentData）才记为异常。',
+    rows: ut.available ? [
+      {k:'navigator.vendor', v:utProps.vendor === '' ? '（空字符串）' : (utProps.vendor == null ? '未提供' : utProps.vendor)},
+      {k:'navigator.productSub', v:utProps.productSub || '未提供'},
+      {k:'navigator.appVersion', v:utProps.appVersion || '—'},
+      {k:'appName / appCodeName', v:(utProps.appName || '—') + ' / ' + (utProps.appCodeName || '—')},
+      {k:'navigator.oscpu', v:utProps.oscpu == null ? '未提供' : utProps.oscpu, expected:'Firefox 提供 / Chromium 不提供'},
+      {k:'navigator.buildID', v:utProps.buildID == null ? '未提供' : utProps.buildID, expected:'Firefox 提供 / Chromium 不提供'},
+      {k:'userAgentData', v:utProps.userAgentData && utProps.userAgentData.present ? (utProps.userAgentData.brands || '可用') : '不存在', expected:ut.isChromium ? 'Chromium 通常存在' : 'Firefox/Safari 不存在'},
+      {k:'window.chrome', v:utProps.chromeObject && utProps.chromeObject.present
+          ? ('存在 · keys: ' + ((utProps.chromeObject.keys || []).join(', ') || '无')) : '不存在',
+        expected:ut.isChromium ? '通常存在' : '非 Chromium 不存在'},
+      {k:'pdfViewer / 插件数', v:(utProps.pdfViewerEnabled == null ? '—' : yesNo(utProps.pdfViewerEnabled)) + ' / ' + (utProps.pluginCount == null ? '—' : utProps.pluginCount)},
+      {k:'doNotTrack / onLine', v:(utProps.doNotTrack == null ? '—' : utProps.doNotTrack) + ' / ' + yesNo(utProps.onLine)},
+      ...utIssues.map(function(issue) {
+        return {k:'校验 · ' + issue.title, v:issue.detail || '—', expected:'与 UA 一致', b:issue.level === 'bad', w:issue.level !== 'bad'};
+      }),
+      ...(utIssues.length ? [] : [{k:'结论', v:'专有属性与 UA 一致', expected:'一致', g:1}])
+    ] : [{k:'状态', v:'不可用', w:1}]
+  });
+
+  // IP geolocation vs timezone / language + multi-vantage route check (ip111.cn style)
+  const ip = s.ipLocale || {};
+  const tzMatchText = {exact:'一致（同名时区）', offset:'同 UTC 偏移，时区名不同', mismatch:'不一致', unknown:'无法比较'}[ip.timeZoneMatch] || '—';
+  const langMatchText = {match:'一致', partial:'语言列表中存在匹配', mismatch:'不一致', unknown:'无法比较（无该国家语言表）'}[ip.languageMatch] || '—';
+  const ipVantages = ip.vantages || {};
+  const vDom = ipVantages.domestic || {};
+  const vOut = ipVantages.overseas || {};
+  const vCf = ipVantages.cloudflare || {};
+  const vGoogle = ipVantages.google || {};
+  const vBaidu = ipVantages.baidu || {};
+  const ipRoute = ip.route || {};
+  const pairText = {same:'相同', different:'不同', 'family-differs':'地址族不同（IPv4/IPv6）', unknown:'—'};
+  const routeText = ipRoute.routeConsistent === true ? '一致（同一出口）'
+    : ipRoute.routeConsistent === false ? '不一致（流量走了不同出口，存在分流/代理规则）' : '无法比较（可用视点不足）';
+  const routePairText = '国内↔海外 ' + (pairText[ipRoute.domesticVsOverseas] || '—') +
+    ' · CF↔国内 ' + (pairText[ipRoute.cloudflareVsDomestic] || '—') +
+    ' · CF↔海外 ' + (pairText[ipRoute.cloudflareVsOverseas] || '—');
+  dims.push({
+    id: 'ip-locale', group: '扩展环境', label: 'IP / 时区 / 语言', tag: 'IP', cat: 'system',
+    summary: ip.available
+      ? ((ip.countryCode || '—') + ' · ' + (ip.ipTimeZone || '—')
+        + (ip.timeZoneMatch === 'mismatch' ? ' · 时区不匹配' : '')
+        + (ip.route && ip.route.splitRoute ? ' · 出口分流' : ''))
+      : '不可用',
+    principle: '代理 / 指纹浏览器的常见破绽是出口 IP 的地点、浏览器时区与语言对不上。此维度查询出口 IP 的归属地（国家、城市、IANA 时区），再与 Intl 时区、UTC 偏移、navigator.language(s) 比对；并借鉴 ip111.cn 的「从国内 / 国外 / 谷歌测试」同时从国内视点、海外视点与 Cloudflare 边缘看同一个浏览器，比较几条路径看到的出口 IP 是否一致。',
+    note: '在线检测（约 4 秒，URL 加 ?ip=0 可关闭）：并行请求海外归属地（ipwho.is → geojs.io → ip-api.com → ipinfo.io）、国内视点（myip.ipip.net → ip.zxinc.org）、同源 Cloudflare 边缘 /api/tls（仅 Workers 部署环境有 clientIp），以及 Google / Baidu 连通性探针（no-cors，仅判断可达与耗时）。只在本页内比对，不上传任何指纹；IP 只展示打码后的形式。多视点 IP 不一致说明流量走了不同出口（分流/代理规则）；时区/语言不匹配也可能是 VPN 或双语用户，属于弱告警。',
+    rows: ip.available ? [
+      {k:'IP（打码）', v:ip.ipMasked || '—', expected:'在线查询结果'},
+      {k:'国家 / 地区 / 城市', v:[ip.countryCode || ip.country, ip.region, ip.city].filter(Boolean).join(' · ') || '—'},
+      {k:'ISP / 组织', v:ip.isp || '—'},
+      {k:'IP 时区', v:(ip.ipTimeZone || '—') + (ip.ipOffsetMinutes == null ? '' : '（UTC' + (ip.ipOffsetMinutes >= 0 ? '+' : '') + (ip.ipOffsetMinutes / 60) + '）')},
+      {k:'浏览器时区', v:(ip.browserTimeZone || '—') + '（UTC' + (ip.browserOffsetMinutes >= 0 ? '+' : '') + (ip.browserOffsetMinutes / 60) + '）'},
+      {k:'时区匹配', v:tzMatchText, expected:'一致', w:ip.timeZoneMatch === 'mismatch' || ip.timeZoneMatch === 'offset'},
+      {k:'浏览器语言', v:ip.languagePrimary || '—'},
+      {k:'IP 国家常见语言', v:(ip.expectedLanguages || []).join(', ') || '未收录'},
+      {k:'语言匹配', v:langMatchText, expected:'一致', w:ip.languageMatch === 'mismatch' || ip.languageMatch === 'partial'},
+      {k:'国内视点', v:vDom.available
+          ? ((vDom.ipMasked || '—') + (vDom.location ? ' · ' + vDom.location : '') + (vDom.source ? ' · ' + vDom.source : ''))
+          : ('不可用' + (vDom.error ? '（' + vDom.error + '）' : '')),
+        expected:'与海外视点一致', w:ipRoute.domesticVsOverseas === 'different'},
+      {k:'海外视点', v:vOut.available
+          ? ((vOut.ipMasked || '—') + (vOut.source ? ' · ' + vOut.source : ''))
+          : ('不可用' + (vOut.error ? '（' + vOut.error + '）' : '')),
+        expected:'与国内视点一致', w:ipRoute.domesticVsOverseas === 'different'},
+      {k:'Cloudflare 边缘', v:vCf.available
+          ? ((vCf.ipMasked || '—') + (vCf.colo ? ' · ' + vCf.colo : '') + (vCf.country ? ' · ' + vCf.country : '') + (vCf.source ? ' · ' + vCf.source : ''))
+          : ('不可用' + (vCf.error ? '（' + vCf.error + '）' : '')),
+        expected:'与其它视点一致', w:ipRoute.cloudflareVsOverseas === 'different' || ipRoute.cloudflareVsDomestic === 'different'},
+      {k:'多视点路由', v:routeText + '（' + routePairText + '）', expected:'一致', w:ipRoute.splitRoute === true, g:ipRoute.routeConsistent === true},
+      {k:'Google / Baidu 连通性', v:'Google ' + (vGoogle.reachable ? '可达（' + vGoogle.latencyMs + ' ms）' : '不可达（' + (vGoogle.error || 'error') + '）')
+          + ' / Baidu ' + (vBaidu.reachable ? '可达（' + vBaidu.latencyMs + ' ms）' : '不可达（' + (vBaidu.error || 'error') + '）'),
+        expected:'仅展示（类似 ip111 的「从谷歌测试」）'},
+      {k:'数据来源', v:ip.source || '—'}
+    ] : [{k:'状态', v:ip.reason || '不可用', w:!ip.disabled}]
+  });
+
   return dims;
 }
 
@@ -3055,26 +3269,34 @@ function makeTamperDim(s) {
   const structural = Array.isArray(t.structural) ? t.structural : [];
   const patchedCount = t.patchedCount || 0;
   const structuralBad = t.structuralBadCount || 0;
-  const abnormal = patchedCount + structuralBad;
+  const abnormCount = patchedCount + structuralBad;
+  const absentCount = t.absentCount || 0;
   const summary = !t.available ? '不可用'
-    : abnormal ? (abnormal + ' 项被改写')
+    : abnormCount ? (abnormCount + ' 项被改写')
     : '全部原生';
   return {
     id: 'tamper', group: '对抗与行为', label: '篡改自检', tag: 'Tamper', cat: 'detect',
     summary: summary,
-    principle: '站点判断"环境是否被改写"的常用办法，是用 Function.prototype.toString 读取原生函数，看它是否仍返回 [native code]。补环境最容易在这里露馅：手写或包装过的函数会返回源码，而真实浏览器返回 [native code]。',
-    note: '被改写不等于自动化：隐私扩展、企业代理、调试工具与部分安全软件也会替换原生函数。这里只做黄色提示，不记为异常。反过来，如果全部原生，说明这个环境没有在 toString 层面暴露补环境痕迹。',
+    principle: '站点判断"环境是否被改写"的常用办法，是用 Function.prototype.toString 读取原生函数或 getter，看它是否仍返回 [native code]。补环境最容易在这里露馅：手写或包装过的函数会返回源码，而真实浏览器返回 [native code]。',
+    note: '被改写不等于自动化：隐私扩展、企业代理、调试工具与部分安全软件也会替换原生函数。这里只做黄色提示，不记为异常。检查项覆盖核心方法、Canvas/WebGL/Audio、Navigator/Screen getter、Intl 与原型结构；浏览器没有的 API 标为「不适用」，不计入缺失。',
     two: true,
     rows: t.available ? [
       ...checks.map(function(check) {
         const status = check.status === 'native' ? '原生'
           : check.status === 'patched' ? '被改写'
+          : check.status === 'absent' ? '不适用'
           : check.status === 'missing' ? '缺失' : '读取失败';
-        return { k: check.name, v: status, expected: '原生', w: check.status !== 'native' };
+        return { k: check.name, v: status, expected: '原生', w: check.status !== 'native' && check.status !== 'absent' };
       }),
       ...structural.map(function(item) {
         return { k: item.name, v: item.value, expected: '符合规范', w: !item.ok };
-      })
+      }),
+      { k: 'navigator 自有键 / 原型键', v: t.navigatorKeys
+          ? (t.navigatorKeys.own + ' / ' + t.navigatorKeys.proto + (t.navigatorKeys.ownOnly && t.navigatorKeys.ownOnly.length
+              ? '（自有新增: ' + t.navigatorKeys.ownOnly.join(', ') + '）' : ''))
+          : '—',
+        expected: '自有键通常为 0' },
+      { k: '不适用（浏览器无此 API）', v: absentCount + ' 项', expected: 'Chromium / Firefox 差异' }
     ] : [{ k: '状态', v: '不可用', w: 1 }]
   };
 }
@@ -3257,14 +3479,76 @@ window.runTest = async function() {
     $('metaDims').textContent = dims.length + ' 项';
     renderDims(dims, window._activeDim || 'canvas');
     setStatus(`采集完成 · 耗时 ${totalMs} ms · 共 ${dims.length} 个维度（核心 ${baseDims.length + 1} + 扩展 ${supplementalDims.length + 3}）`, 'done');
+    // env 快照：给「复制报告 JSON」/ 外部评测台用，不参与 visitorId 计算
+    const envScreen = window.screen || {};
+    let envTimeZone = null, envIntlOffset = null;
+    try {
+      envTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const envParts = new Intl.DateTimeFormat('en-US', { timeZone: envTimeZone, timeZoneName: 'longOffset' }).formatToParts(new Date());
+      const envTzName = (envParts.find(function(p) { return p.type === 'timeZoneName'; }) || {}).value || '';
+      const envMatch = envTzName.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
+      if (envMatch) envIntlOffset = (envMatch[1] === '-' ? -1 : 1) * (parseInt(envMatch[2], 10) * 60 + parseInt(envMatch[3] || '0', 10));
+      else if (envTzName === 'GMT' || envTzName === 'UTC') envIntlOffset = 0;
+    } catch (error) { /* ignore */ }
     window._lastReport = {
       visitorId,
       version: version || null,
       components: c,
       supplemental: supplemental,
+      env: {
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        language: navigator.language,
+        languages: navigator.languages ? Array.from(navigator.languages) : [],
+        webdriver: navigator.webdriver,
+        timeZone: envTimeZone,
+        timezoneOffset: new Date().getTimezoneOffset(),
+        intlOffset: envIntlOffset,
+        screen: {
+          width: envScreen.width, height: envScreen.height,
+          availWidth: envScreen.availWidth, availHeight: envScreen.availHeight,
+          availTop: envScreen.availTop, availLeft: envScreen.availLeft,
+          colorDepth: envScreen.colorDepth, pixelDepth: envScreen.pixelDepth
+        },
+        window: {
+          outerWidth: window.outerWidth, outerHeight: window.outerHeight,
+          innerWidth: window.innerWidth, innerHeight: window.innerHeight
+        },
+        devicePixelRatio: window.devicePixelRatio
+      },
       elapsed: totalMs,
       collectedAt: new Date().toISOString()
     };
+    // DOM 镜像：给外部评测台用。某些反检测驱动（如 patchright）的 page.evaluate
+    // 跑在隔离世界里，看不到页面主世界的 window 属性，但 DOM 是共享的。
+    try {
+      let reportNode = document.getElementById('fp-report-data');
+      if (!reportNode) {
+        reportNode = document.createElement('script');
+        reportNode.type = 'application/json';
+        reportNode.id = 'fp-report-data';
+        reportNode.hidden = true;
+        document.body.appendChild(reportNode);
+      }
+      reportNode.textContent = JSON.stringify(window._lastReport);
+    } catch (error) { /* ignore */ }
+    // 外部评测模式：仅当 URL 带 ?eval=<token>[&tls=<port>] 时，把报告回传给本地评测服务，
+    // 并触发一次 TLS ClientHello 捕获。普通打开页面时完全不走这里。
+    try {
+      const evalParams = new URLSearchParams(location.search);
+      const evalToken = evalParams.get('eval');
+      if (evalToken) {
+        fetch('/__eval_report?id=' + encodeURIComponent(evalToken), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(window._lastReport)
+        }).catch(function() {});
+        const tlsPort = parseInt(evalParams.get('tls') || '', 10);
+        if (tlsPort > 0) {
+          fetch('https://127.0.0.1:' + tlsPort + '/', { mode: 'no-cors', cache: 'no-store' }).catch(function() {});
+        }
+      }
+    } catch (error) { /* ignore */ }
   } catch(e) {
     $('btnRun').disabled = false;
     $('visitorId').classList.remove('pending-anim');

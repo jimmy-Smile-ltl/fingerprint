@@ -196,19 +196,44 @@ async function collectMediaDevices() {
 // ---------------------------------------------------------------------------
 async function collectSpeech() {
   if (!window.speechSynthesis) return { available: false };
-  let voices = speechSynthesis.getVoices();
+  const startedAt = performance.now();
+  const read = () => {
+    try { return speechSynthesis.getVoices() || []; } catch (error) { return []; }
+  };
+  let voices = read();
   if (!voices.length) {
+    // Wait for the async voiceschanged event, polling as a fallback. Some
+    // engines fire the event before the list is populated, or not at all.
     await new Promise((resolve) => {
       let done = false;
-      const finish = () => { if (!done) { done = true; resolve(); } };
-      if (speechSynthesis.addEventListener) {
-        speechSynthesis.addEventListener('voiceschanged', finish, { once: true });
-      } else {
-        speechSynthesis.onvoiceschanged = finish;
-      }
-      setTimeout(finish, 900);
+      let poll = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (poll) clearInterval(poll);
+        resolve();
+      };
+      const onChanged = () => { if (read().length) finish(); };
+      try { speechSynthesis.addEventListener('voiceschanged', onChanged); } catch (error) { /* ignore */ }
+      poll = setInterval(() => { if (read().length) finish(); }, 150);
+      setTimeout(finish, 2500);
+      setTimeout(() => { try { speechSynthesis.removeEventListener('voiceschanged', onChanged); } catch (error) { /* ignore */ } }, 2600);
     });
-    voices = speechSynthesis.getVoices();
+    voices = read();
+  }
+  let repeatable = null;
+  let settled = false;
+  if (voices.length) {
+    // Read again shortly after: the list can keep growing while the engine loads.
+    const firstCount = voices.length;
+    await sleep(250);
+    const second = read();
+    repeatable = second.length === firstCount;
+    if (second.length) voices = second;
+    settled = repeatable;
+  } else {
+    settled = true;
+    repeatable = false;
   }
   const languages = [...new Set(voices.map((v) => v.lang))];
   return {
@@ -216,7 +241,10 @@ async function collectSpeech() {
     count: voices.length,
     localCount: voices.filter((v) => v.localService).length,
     languages: languages.slice(0, 20),
-    sample: voices.slice(0, 8).map((v) => v.name)
+    sample: voices.slice(0, 8).map((v) => v.name),
+    settled,
+    repeatable,
+    waitedMs: Math.round(performance.now() - startedAt)
   };
 }
 
@@ -285,6 +313,26 @@ async function collectBatterySensors() {
           (Number.isFinite(chargingTime) && chargingTime >= 0);
         const dischargingTimeValid = dischargingTime === Infinity ||
           (Number.isFinite(dischargingTime) && dischargingTime >= 0);
+        // Spec coherence: charging => dischargingTime is Infinity; not charging
+        // => chargingTime is Infinity. Fakes often copy both fields arbitrarily.
+        const chargingConsistent = b.charging === true
+          ? dischargingTime === Infinity
+          : (chargingTime === Infinity);
+        // The "plugged in, full, no discharge estimate" pattern is common on
+        // desktops but is also the default returned by many VMs/headless envs.
+        const defaultPattern = b.charging === true && level === 1 &&
+          chargingTime === 0 && dischargingTime === Infinity;
+        let objectType = null;
+        try { objectType = Object.prototype.toString.call(b); } catch (error) { /* ignore */ }
+        const checks = [
+          { name: '电量范围 0–1', ok: levelValid, detail: String(level) },
+          { name: '充电时间合法（≥0 或 ∞）', ok: chargingTimeValid, detail: String(chargingTime) },
+          { name: '放电时间合法（≥0 或 ∞）', ok: dischargingTimeValid, detail: String(dischargingTime) },
+          { name: '充放电状态自洽', ok: chargingConsistent,
+            detail: b.charging === true ? '充电中 → 放电时间应为 ∞' : '未充电 → 充电时间应为 ∞' },
+          { name: '对象类型为 BatteryManager', ok: objectType === '[object BatteryManager]', detail: objectType || '—' },
+          { name: '事件处理器存在', ok: 'onchargingchange' in b && 'onlevelchange' in b, detail: 'onchargingchange / onlevelchange' }
+        ];
         battery = {
           charging: b.charging,
           level: levelValid ? Math.round(level * 100) / 100 : level,
@@ -296,11 +344,12 @@ async function collectBatterySensors() {
           levelValid,
           chargingTimeValid,
           dischargingTimeValid,
+          chargingConsistent,
           invalid: !levelValid || !chargingTimeValid || !dischargingTimeValid,
-          // The "plugged in, full, no discharge estimate" pattern is common on
-          // desktops but is also the default returned by many VMs/headless envs.
-          defaultPattern: b.charging === true && level === 1 &&
-            chargingTime === 0 && dischargingTime === Infinity
+          invalidConsistency: !chargingConsistent,
+          defaultPattern,
+          objectType,
+          checks
         };
       }
     } catch (error) {
@@ -317,6 +366,24 @@ async function collectBatterySensors() {
   const gamepads = navigator.getGamepads
     ? Array.from(navigator.getGamepads()).filter(Boolean).length
     : null;
+  const capabilityNames = [
+    'vibrate', 'bluetooth', 'usb', 'hid', 'serial', 'nfc', 'wakeLock', 'share',
+    'clipboard', 'credentials', 'geolocation', 'xr', 'connection', 'mediaSession',
+    'serviceWorker', 'notification', 'paymentRequest', 'presentation', 'locks', 'storage'
+  ];
+  const capabilities = {};
+  for (const name of capabilityNames) capabilities[name] = !!(navigator && navigator[name]);
+  let connection = null;
+  try {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (c) connection = {
+      effectiveType: c.effectiveType ?? null,
+      rtt: c.rtt ?? null,
+      downlink: c.downlink ?? null,
+      saveData: c.saveData ?? null,
+      type: c.type ?? null
+    };
+  } catch (error) { /* ignore */ }
   return {
     available: true,
     chromium,
@@ -325,7 +392,9 @@ async function collectBatterySensors() {
     battery,
     sensors,
     gamepads,
-    maxTouchPoints: navigator.maxTouchPoints ?? null
+    maxTouchPoints: navigator.maxTouchPoints ?? null,
+    capabilities,
+    connection
   };
 }
 
@@ -471,44 +540,192 @@ function collectJsEngine() {
 // ---------------------------------------------------------------------------
 // 12. Automation markers
 // ---------------------------------------------------------------------------
-function collectAutomation() {
+async function collectAutomation() {
+  // 标记清单参考 fingerprintjs/BotD（MIT）src/sources/distinctive_properties.ts，
+  // 覆盖 Selenium / WebDriver / PhantomJS / Nightmare / 嵌入式浏览器等注入痕迹。
   const markers = [
-    '__nightmare', 'callPhantom', '_phantom', 'domAutomation',
-    'domAutomationController', '__webdriver_evaluate', '__selenium_evaluate',
+    '__nightmare', 'nightmare', 'callPhantom', '_phantom', '__phantomas',
+    'domAutomation', 'domAutomationController', '__webdriver_evaluate', '__selenium_evaluate',
     '__driver_evaluate', '__webdriver_script_func', '__fxdriver_evaluate',
-    '_Selenium_IDE_Recorder', 'cdc_adoQpoasnfa76pfcZLmcfl_Array'
+    '_Selenium_IDE_Recorder', '_selenium', 'calledSelenium', 'cdc_adoQpoasnfa76pfcZLmcfl_Array',
+    'webdriver', '__webdriverFunc', '__lastWatirAlert', '__lastWatirConfirm', '__lastWatirPrompt',
+    '_WEBDRIVER_ELEM_CACHE', 'ChromeDriverw', 'wdioElectron',
+    'awesomium', 'RunPerfTest', 'CefSharp', 'fmget_targets', 'geb', 'spawn', 'emit'
   ];
+  let windowProps = [];
+  try { windowProps = Object.getOwnPropertyNames(window); } catch (error) { /* ignore */ }
   const found = markers.filter((key) => key in window);
-  const cdc = Object.keys(document).filter((key) => key.startsWith('$cdc_') || key.startsWith('cdc_'));
+  // BotD 的 Selenium 命名模式：xxx_..._Array / Promise / Symbol
+  const patternMarkers = windowProps.filter((key) => /^[a-z]{3}_.*_(Array|Promise|Symbol)$/.test(key));
+
+  // document 上的注入标记（BotD：__webdriver_evaluate、$cdc_* 等）
+  const documentMarkerList = [
+    '__selenium_evaluate', 'selenium-evaluate', '__selenium_unwrapped',
+    '__webdriver_script_fn', '__driver_evaluate', '__webdriver_evaluate', '__fxdriver_evaluate',
+    '__driver_unwrapped', '__webdriver_unwrapped', '__fxdriver_unwrapped',
+    '__webdriver_script_func', '__webdriver_script_function',
+    '$cdc_asdjflasutopfhvcZLmcf', '$cdc_asdjflasutopfhvcZLmcfl_',
+    '$chrome_asyncScriptInfo', '__$webdriverAsyncExecutor'
+  ];
+  let documentProps = [];
+  try { documentProps = Object.getOwnPropertyNames(document); } catch (error) { /* ignore */ }
+  const documentFound = documentMarkerList.filter((key) => documentProps.indexOf(key) >= 0);
+  const cdc = documentProps.filter((key) => key.startsWith('$cdc_') || key.startsWith('cdc_'));
+
+  // documentElement 上的 selenium / webdriver / driver 属性（BotD document_element_keys）
+  let documentElementProps = [];
+  try { documentElementProps = Object.getOwnPropertyNames(document.documentElement || {}); } catch (error) { /* ignore */ }
+  const documentElementMarkers = documentElementProps.filter((key) => key === 'selenium' || key === 'webdriver' || key === 'driver');
+
   const ua = navigator.userAgent || '';
+  const appVersion = navigator.appVersion || '';
+  const isFirefox = /Firefox\//.test(ua) && !/SeaMonkey/i.test(ua);
+  const isChromeBrand = /Chrome\//.test(ua) && !/Edg\//.test(ua) && !/OPR\//.test(ua);
   const chromium = /Chrome\//.test(ua) || /Edg\//.test(ua);
   const webdriver = navigator.webdriver === true;
-  const headlessUA = /HeadlessChrome/i.test(ua);
+  const headlessUA = /Headless/i.test(ua) || /Headless/i.test(appVersion);
   const chromeObject = !!window.chrome;
   const pluginCount = navigator.plugins ? navigator.plugins.length : null;
   const languageCount = Array.isArray(navigator.languages) ? navigator.languages.length : null;
   const sizeAnomaly = !(window.outerWidth > 0 && window.innerWidth > 0 && window.outerWidth >= window.innerWidth);
+  const hasFocus = document.hasFocus ? document.hasFocus() : null;
+
+  // 引擎判别，供 eval 长度与 BotD 规则使用
+  let engine = 'unknown';
+  if (isFirefox) engine = 'gecko';
+  else if (chromium) engine = 'chromium';
+  else if (/Safari\//.test(ua)) engine = 'webkit';
+  else if (/Trident\//.test(ua)) engine = 'trident';
+
+  // window.process（Electron 渲染进程）
+  const processInfo = { present: false, type: null, electronVersion: null };
+  try {
+    if (typeof window.process !== 'undefined' && window.process !== null) {
+      const proc = window.process;
+      processInfo.present = true;
+      processInfo.type = typeof proc === 'object' ? (proc.type || null) : typeof proc;
+      processInfo.electronVersion = (proc && proc.versions && proc.versions.electron) || null;
+    }
+  } catch (error) { /* ignore */ }
+
+  // window.external（Sequentum）
+  let externalText = null;
+  try {
+    if (window.external && typeof window.external.toString === 'function') {
+      externalText = String(window.external.toString());
+    }
+  } catch (error) { /* ignore */ }
+  const sequentum = !!(externalText && /Sequentum/i.test(externalText));
+
+  // 错误栈（PhantomJS 会在 stack 里留下 PhantomJS 字样）
+  let errorTrace = '';
+  try { null[0](); } catch (error) { errorTrace = error && error.stack ? String(error.stack) : ''; }
+  const errorTracePhantom = /PhantomJS/i.test(errorTrace);
+
+  // Function.prototype.bind 被替换成非函数（PhantomJS 特征）
+  const functionBindOk = typeof Function.prototype.bind === 'function';
+
+  // eval.toString().length：Chromium 33 / Gecko+WebKit 37 / Trident 39；被篡改引擎会露馅
+  let evalLength = null;
+  try { evalLength = eval.toString().length; } catch (error) { /* ignore */ }
+  const evalLengthExpected = engine === 'chromium' ? 33 : (engine === 'gecko' || engine === 'webkit') ? 37 : engine === 'trident' ? 39 : null;
+  let evalLengthInconsistent = null;
+  if (evalLength != null && engine !== 'unknown') {
+    evalLengthInconsistent =
+      (evalLength === 37 && engine !== 'webkit' && engine !== 'gecko') ||
+      (evalLength === 39 && engine !== 'trident') ||
+      (evalLength === 33 && engine !== 'chromium');
+  }
+
+  // plugins / mimeTypes 原型一致性（BotD plugins_array / mime_types_consistence）
+  let pluginsArrayOk = null;
+  try {
+    if (typeof PluginArray !== 'undefined' && navigator.plugins) {
+      pluginsArrayOk = navigator.plugins instanceof PluginArray;
+    }
+  } catch (error) { /* ignore */ }
+  let mimeTypesConsistent = null;
+  try {
+    if (navigator.mimeTypes && typeof MimeTypeArray !== 'undefined' && typeof MimeType !== 'undefined') {
+      let consistent = Object.getPrototypeOf(navigator.mimeTypes) === MimeTypeArray.prototype;
+      for (let i = 0; i < navigator.mimeTypes.length; i++) {
+        if (Object.getPrototypeOf(navigator.mimeTypes[i]) !== MimeType.prototype) consistent = false;
+      }
+      mimeTypesConsistent = consistent;
+    }
+  } catch (error) { /* ignore */ }
+
+  // 通知权限：Chrome 中 Notification.permission=denied 而 permissions.query=prompt 是 headless 特征
+  const notificationPermission = typeof Notification !== 'undefined' ? Notification.permission : 'N/A';
+  let notificationState = null;
+  let notificationInconsistent = null;
+  try {
+    if (typeof Notification !== 'undefined' && navigator.permissions && typeof navigator.permissions.query === 'function') {
+      const status = await navigator.permissions.query({ name: 'notifications' });
+      notificationState = status ? status.state : null;
+      if (isChromeBrand) {
+        notificationInconsistent = notificationPermission === 'denied' && notificationState === 'prompt';
+      }
+    }
+  } catch (error) { /* ignore */ }
+
+  // 网络信息 API：桌面端 rtt=0 是 headless 特征（BotD rtt）——Android webview 除外
+  let rtt = null;
+  try {
+    if (navigator.connection && typeof navigator.connection.rtt === 'number') rtt = navigator.connection.rtt;
+  } catch (error) { /* ignore */ }
+  const android = /Android/i.test(ua);
+  const rttZero = rtt === 0 && !android;
+
+  // 聚焦状态下 outer 尺寸仍为 0×0（BotD window_size）
+  const zeroWindowSize = hasFocus === true && window.outerWidth === 0 && window.outerHeight === 0;
+
+  // WebGL：Mesa OffScreen 软件渲染（无 GPU 的 headless 特征）
   let webglRenderer = null;
+  let glVendor = null;
   let softwareRenderer = null;
+  let mesaOffscreen = false;
   try {
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext('webgl');
     if (gl) {
       const debug = gl.getExtension('WEBGL_debug_renderer_info');
-      webglRenderer = debug
-        ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-        : gl.getParameter(gl.RENDERER);
+      const maskedRenderer = gl.getParameter(gl.RENDERER);
+      const maskedVendor = gl.getParameter(gl.VENDOR);
+      glVendor = debug ? gl.getParameter(debug.UNMASKED_VENDOR_WEBGL) : maskedVendor;
+      webglRenderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : maskedRenderer;
       softwareRenderer = /SwiftShader|llvmpipe|Software|Basic Render/i.test(webglRenderer || '');
+      mesaOffscreen = (maskedVendor === 'Brian Paul' || glVendor === 'Brian Paul') &&
+        (maskedRenderer === 'Mesa OffScreen' || webglRenderer === 'Mesa OffScreen');
     }
   } catch (error) { /* ignore */ }
 
   // 强信号：明确的自动化/注入痕迹。弱信号：浏览器能力、窗口状态与渲染路径差异。
   const issues = [];
   const warnings = [];
-  if (webdriver) issues.push('navigator.webdriver=true');
-  if (headlessUA) issues.push('Headless UA');
+  const botSignals = [];
+  const addSignal = (kind, signal) => botSignals.push({ kind, signal });
+  if (webdriver) { issues.push('navigator.webdriver=true'); addSignal('HeadlessChrome', 'navigator.webdriver=true'); }
+  if (headlessUA) { issues.push('Headless UA'); addSignal('HeadlessChrome', 'Headless UA/appVersion'); }
+  if (/PhantomJS/i.test(ua)) { issues.push('PhantomJS UA'); addSignal('PhantomJS', 'userAgent'); }
+  if (/Electron/i.test(ua) || /Electron/i.test(appVersion)) { issues.push('Electron UA'); addSignal('Electron', 'userAgent/appVersion'); }
+  if (/slimerjs/i.test(ua) || /slimerjs/i.test(appVersion)) { issues.push('SlimerJS UA'); addSignal('SlimerJS', 'userAgent/appVersion'); }
   if (found.length) issues.push('注入标记');
+  if (patternMarkers.length) { issues.push('Selenium 命名模式'); addSignal('Selenium', patternMarkers.join(', ')); }
+  if (documentFound.length) issues.push('document 注入标记');
   if (cdc.length) issues.push('CDC 标记');
+  if (documentElementMarkers.length) { issues.push('documentElement 自动化属性'); addSignal('Selenium', documentElementMarkers.join(', ')); }
+  if (processInfo.type === 'renderer' || processInfo.electronVersion) { issues.push('window.process（Electron）'); addSignal('Electron', 'window.process'); }
+  if (sequentum) { issues.push('window.external（Sequentum）'); addSignal('Sequentum', 'window.external'); }
+  if (errorTracePhantom) { issues.push('错误栈含 PhantomJS'); addSignal('PhantomJS', 'errorTrace'); }
+  if (!functionBindOk) { issues.push('Function.prototype.bind 不可用'); addSignal('PhantomJS', 'Function.prototype.bind'); }
+  if (evalLengthInconsistent) { issues.push('eval 长度异常（' + evalLength + '）'); addSignal('HeadlessChrome', 'eval.toString().length=' + evalLength); }
+  if (notificationInconsistent) { issues.push('通知权限不一致（denied/prompt）'); addSignal('HeadlessChrome', 'Notification.permission=denied + permissions=prompt'); }
+  if (pluginsArrayOk === false) { issues.push('navigator.plugins 原型异常'); addSignal('HeadlessChrome', 'plugins instanceof PluginArray=false'); }
+  if (mimeTypesConsistent === false) { issues.push('navigator.mimeTypes 原型不一致'); addSignal('Unknown', 'mimeTypes 原型不一致'); }
+  if (rttZero) { issues.push('navigator.connection.rtt=0'); addSignal('HeadlessChrome', 'rtt=0'); }
+  if (zeroWindowSize) { issues.push('聚焦窗口外尺寸为 0×0'); addSignal('HeadlessChrome', 'outerWidth/Height=0'); }
+  if (mesaOffscreen) { issues.push('WebGL Mesa OffScreen'); addSignal('HeadlessChrome', 'WebGL Mesa OffScreen'); }
   if (softwareRenderer) warnings.push('软件渲染');
   if (chromium && !chromeObject) warnings.push('缺少 window.chrome');
   if (chromium && pluginCount === 0) warnings.push('插件数量为 0');
@@ -524,8 +741,13 @@ function collectAutomation() {
     chromeObject,
     pluginCount,
     languageCount,
-    notificationPermission: typeof Notification !== 'undefined' ? Notification.permission : 'N/A',
+    notificationPermission,
+    notificationState,
+    notificationInconsistent,
     markers: found,
+    patternMarkers,
+    documentMarkers: documentFound,
+    documentElementMarkers,
     cdcMarkers: cdc.slice(0, 5),
     windowSize: `${window.outerWidth}×${window.outerHeight} / ${window.innerWidth}×${window.innerHeight}`,
     outerWidth: window.outerWidth,
@@ -533,9 +755,27 @@ function collectAutomation() {
     innerWidth: window.innerWidth,
     innerHeight: window.innerHeight,
     sizeAnomaly,
+    zeroWindowSize,
+    hasFocus,
     webglRenderer,
+    glVendor,
     softwareRenderer,
-    hasFocus: document.hasFocus ? document.hasFocus() : null,
+    mesaOffscreen,
+    process: processInfo,
+    externalText,
+    sequentum,
+    errorTracePhantom,
+    functionBindOk,
+    evalLength,
+    evalLengthExpected,
+    evalLengthInconsistent,
+    pluginsArrayOk,
+    mimeTypesConsistent,
+    rtt,
+    rttZero,
+    engine,
+    botSignals,
+    botKinds: Array.from(new Set(botSignals.map((item) => item.kind))),
     issues,
     issueCount: issues.length,
     warnings,
@@ -676,18 +916,58 @@ function collectFontsExpanded() {
   const ctx = canvas.getContext('2d');
   const probe = 'mmmmmmmmlli';
   const base = 'monospace';
+  const threshold = 0.1;
   ctx.font = `72px ${base}`;
-  const baseWidth = ctx.measureText(probe).width;
+  const baseCanvasWidth = ctx.measureText(probe).width;
+  // DOM measurement as a second opinion: a single measurement method can sit
+  // on the rounding boundary (e.g. Firefox + Sitka) and flip between runs.
+  let domHost = null;
+  let baseDomWidth = null;
+  let makeSpan = null;
+  if (document.body) {
+    domHost = document.createElement('div');
+    domHost.setAttribute('aria-hidden', 'true');
+    domHost.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;pointer-events:none;';
+    document.body.appendChild(domHost);
+    makeSpan = (family) => {
+      const span = document.createElement('span');
+      span.textContent = probe;
+      span.style.cssText = 'font-size:72px;font-weight:400;white-space:nowrap;';
+      span.style.fontFamily = family;
+      domHost.appendChild(span);
+      return span;
+    };
+    const baseSpan = makeSpan(base);
+    baseDomWidth = baseSpan.getBoundingClientRect().width;
+    baseSpan.remove();
+  }
   const installed = [];
-  for (const font of candidates) {
-    ctx.font = `72px "${font}", ${base}`;
-    if (ctx.measureText(probe).width !== baseWidth) installed.push(font);
+  const uncertain = [];
+  try {
+    for (const font of candidates) {
+      const family = `"${font}", ${base}`;
+      ctx.font = `72px ${family}`;
+      const canvasHit = Math.abs(ctx.measureText(probe).width - baseCanvasWidth) > threshold;
+      let domHit = null;
+      if (domHost && baseDomWidth != null) {
+        const span = makeSpan(family);
+        domHit = Math.abs(span.getBoundingClientRect().width - baseDomWidth) > threshold;
+        span.remove();
+      }
+      if (canvasHit && (domHit === null || domHit)) installed.push(font);
+      else if (domHit !== null && canvasHit !== domHit) uncertain.push(font);
+    }
+  } finally {
+    if (domHost) domHost.remove();
   }
   return {
     available: true,
     candidateCount: candidates.length,
     installedCount: installed.length,
     installed,
+    uncertainCount: uncertain.length,
+    uncertain,
+    method: domHost ? 'canvas+dom' : 'canvas',
     preferences: measureFontPreferences()
   };
 }
@@ -706,7 +986,91 @@ function canvasHash(draw) {
   return { hash: md5(data1), stable: data1 === data2 };
 }
 
-function collectCanvasExtra() {
+function fnv1aText(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return ('00000000' + hash.toString(16)).slice(-8);
+}
+
+function fnv1aBytes(bytes, stride = 1) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < bytes.length; i += stride) {
+    hash ^= bytes[i];
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return ('00000000' + hash.toString(16)).slice(-8);
+}
+
+// Repeat-render WebGL probe: identical shader + readPixels twice. A per-call
+// random readback (noise/farbling) makes the two hashes differ.
+function webglReadbackHash() {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64; canvas.height = 64;
+    const gl = canvas.getContext('webgl');
+    if (!gl) return null;
+    const vs = 'attribute vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }';
+    const fs = 'precision highp float; void main(){ float v = sin(gl_FragCoord.x * 0.37) * cos(gl_FragCoord.y * 0.53) + tan(gl_FragCoord.x * 0.01); gl_FragColor = vec4(abs(v), fract(v * 3.1), fract(v * 7.3), 1.0); }';
+    const compile = (type, src) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      return shader;
+    };
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(program);
+    gl.useProgram(program);
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const location = gl.getAttribLocation(program, 'p');
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location, 2, gl.FLOAT, false, 0, 0);
+    gl.viewport(0, 0, 64, 64);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const pixels = new Uint8Array(64 * 64 * 4);
+    gl.readPixels(0, 0, 64, 64, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    return fnv1aBytes(pixels, 3);
+  } catch (error) {
+    return null;
+  }
+}
+
+async function renderAudioSampleHash() {
+  const Offline = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!Offline) return null;
+  try {
+    const ctx = new Offline(1, Math.round(44100 * 0.35), 44100);
+    const oscillator = ctx.createOscillator();
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = 10000;
+    const compressor = ctx.createDynamicsCompressor();
+    // reduction is a read-only float in Web Audio; only AudioParams get values.
+    [['threshold', -50], ['knee', 40], ['ratio', 12], ['attack', 0], ['release', 0.25]].forEach(([name, value]) => {
+      const param = compressor[name];
+      if (param && typeof param.setValueAtTime === 'function') param.setValueAtTime(value, ctx.currentTime);
+    });
+    oscillator.connect(compressor);
+    compressor.connect(ctx.destination);
+    oscillator.start(0);
+    const buffer = await ctx.startRendering();
+    const data = buffer.getChannelData(0);
+    const parts = [];
+    for (let i = 0; i < 1000 && 4000 + i * 10 < data.length; i++) {
+      parts.push(data[4000 + i * 10].toFixed(10));
+    }
+    return md5(parts.join(','));
+  } catch (error) {
+    return null;
+  }
+}
+
+async function collectCanvasExtra() {
   const text = canvasHash((ctx) => {
     const gradient = ctx.createLinearGradient(0, 0, 320, 90);
     gradient.addColorStop(0, '#f60');
@@ -743,7 +1107,19 @@ function collectCanvasExtra() {
     }
     return out;
   })();
-  return { available: true, text, shapes, metrics };
+  const webgl1 = webglReadbackHash();
+  const webgl2 = webglReadbackHash();
+  const webgl = {
+    hash: webgl1,
+    stable: webgl1 != null && webgl1 === webgl2
+  };
+  const audio1 = await renderAudioSampleHash();
+  const audio2 = await renderAudioSampleHash();
+  const audio = {
+    hash: audio1,
+    stable: audio1 != null && audio1 === audio2
+  };
+  return { available: true, text, shapes, metrics, webgl, audio };
 }
 
 // ---------------------------------------------------------------------------
@@ -804,6 +1180,56 @@ function collectEnvDetails() {
     }
   }
 
+  // Window geometry: pairs with screen.* to catch mismatched spoofs
+  // (e.g. a claimed macOS display with a Windows-shaped outer window).
+  const win = {
+    outerWidth: num(window.outerWidth),
+    outerHeight: num(window.outerHeight),
+    innerWidth: num(window.innerWidth),
+    innerHeight: num(window.innerHeight),
+    screenX: num(window.screenX),
+    screenY: num(window.screenY),
+    devicePixelRatio: num(window.devicePixelRatio),
+    visualViewport: window.visualViewport ? {
+      width: num(window.visualViewport.width),
+      height: num(window.visualViewport.height),
+      scale: num(window.visualViewport.scale)
+    } : null
+  };
+  const geometryChecks = [];
+  // Window frames / headless window sizing can legitimately exceed the usable
+  // area by a bit; only gross mismatches are worth a weak flag.
+  const slackW = Math.max(120, Math.round((availWidth || 0) * 0.12));
+  const slackH = Math.max(120, Math.round((availHeight || 0) * 0.12));
+  if (win.outerWidth != null && availWidth != null) {
+    geometryChecks.push({
+      name: '外窗口宽 ≤ 屏幕可用宽',
+      ok: win.outerWidth <= availWidth + slackW,
+      detail: win.outerWidth + ' / ' + availWidth
+    });
+  }
+  if (win.outerHeight != null && availHeight != null) {
+    geometryChecks.push({
+      name: '外窗口高 ≤ 屏幕可用高',
+      ok: win.outerHeight <= availHeight + slackH,
+      detail: win.outerHeight + ' / ' + availHeight
+    });
+  }
+  if (win.innerWidth != null && win.outerWidth != null) {
+    geometryChecks.push({
+      name: '内窗口 ≤ 外窗口',
+      ok: win.innerWidth <= win.outerWidth + 2 && win.innerHeight <= win.outerHeight + 2,
+      detail: win.innerWidth + '×' + win.innerHeight + ' / ' + win.outerWidth + '×' + win.outerHeight
+    });
+  }
+  if (win.screenX != null && win.screenY != null) {
+    geometryChecks.push({
+      name: '窗口位置非负',
+      ok: win.screenX >= 0 && win.screenY >= 0,
+      detail: win.screenX + ', ' + win.screenY
+    });
+  }
+
   return {
     available: true,
     screen: {
@@ -815,7 +1241,9 @@ function collectEnvDetails() {
     isExtended,
     flavors,
     baseLatency,
-    latencyNote
+    latencyNote,
+    window: win,
+    geometryChecks
   };
 }
 
@@ -888,18 +1316,30 @@ function collectContentBlockers() {
 function collectTamperCheck() {
   const toString = Function.prototype.toString;
   const nativePattern = /\{\s*\[native code\]\s*\}/;
-  const probe = (name, getter) => {
+  const probe = (name, getter, optional = false) => {
     try {
       const fn = getter();
-      if (typeof fn !== 'function') return { name, status: 'missing' };
+      if (typeof fn !== 'function') {
+        return { name, status: optional ? 'absent' : 'missing' };
+      }
       const source = toString.call(fn);
       return { name, status: nativePattern.test(source) ? 'native' : 'patched', sample: source.slice(0, 90) };
     } catch (error) {
-      return { name, status: 'error', sample: error.message };
+      return { name, status: optional ? 'absent' : 'error', sample: error.message };
+    }
+  };
+  const getterOf = (obj, key) => {
+    if (!obj) return undefined;
+    try {
+      const descriptor = Object.getOwnPropertyDescriptor(obj, key);
+      return descriptor && (descriptor.get || descriptor.set);
+    } catch (error) {
+      return undefined;
     }
   };
 
   const checks = [
+    // Core probes (always expected to exist)
     probe('Function.prototype.toString', () => Function.prototype.toString),
     probe('Object.getOwnPropertyDescriptor', () => Object.getOwnPropertyDescriptor),
     probe('Date.now', () => Date.now),
@@ -909,34 +1349,779 @@ function collectTamperCheck() {
     probe('HTMLCanvasElement#toDataURL', () => window.HTMLCanvasElement && HTMLCanvasElement.prototype.toDataURL),
     probe('WebGLRenderingContext#getParameter', () => window.WebGLRenderingContext && WebGLRenderingContext.prototype.getParameter),
     probe('AudioContext#createOscillator', () => window.AudioContext && AudioContext.prototype.createOscillator),
-    probe('Navigator#webdriver getter', () => {
-      const descriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'webdriver');
-      return descriptor && descriptor.get;
-    })
+    probe('Navigator#webdriver getter', () => getterOf(Navigator.prototype, 'webdriver')),
+    // Canvas / WebGL / audio methods
+    probe('HTMLCanvasElement#getContext', () => window.HTMLCanvasElement && HTMLCanvasElement.prototype.getContext),
+    probe('CanvasRenderingContext2D#measureText', () => window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype.measureText),
+    probe('CanvasRenderingContext2D#fillText', () => window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype.fillText),
+    probe('WebGL2RenderingContext#getParameter', () => window.WebGL2RenderingContext && WebGL2RenderingContext.prototype.getParameter, true),
+    probe('OfflineAudioContext#startRendering', () => window.OfflineAudioContext && OfflineAudioContext.prototype.startRendering, true),
+    probe('AudioContext#createDynamicsCompressor', () => window.AudioContext && AudioContext.prototype.createDynamicsCompressor, true),
+    probe('AudioContext#createAnalyser', () => window.AudioContext && AudioContext.prototype.createAnalyser),
+    // Navigator / Screen getters (the classic place for defineProperty patches)
+    probe('Navigator#userAgentData getter', () => getterOf(Navigator.prototype, 'userAgentData'), true),
+    probe('Navigator#plugins getter', () => getterOf(Navigator.prototype, 'plugins')),
+    probe('Navigator#languages getter', () => getterOf(Navigator.prototype, 'languages')),
+    probe('Navigator#hardwareConcurrency getter', () => getterOf(Navigator.prototype, 'hardwareConcurrency')),
+    probe('Navigator#platform getter', () => getterOf(Navigator.prototype, 'platform')),
+    probe('Navigator#userAgent getter', () => getterOf(Navigator.prototype, 'userAgent')),
+    probe('Navigator#getBattery', () => window.Navigator && Navigator.prototype.getBattery, true),
+    probe('Screen#width getter', () => getterOf(window.Screen && Screen.prototype, 'width') || getterOf(Object.getPrototypeOf(screen), 'width')),
+    probe('Screen#height getter', () => getterOf(window.Screen && Screen.prototype, 'height') || getterOf(Object.getPrototypeOf(screen), 'height')),
+    // Intrinsics
+    probe('Intl.DateTimeFormat#resolvedOptions', () => window.Intl && Intl.DateTimeFormat && Intl.DateTimeFormat.prototype.resolvedOptions),
+    probe('Function.prototype.bind', () => Function.prototype.bind),
+    probe('Function.prototype.call', () => Function.prototype.call),
+    probe('Object.getOwnPropertyNames', () => Object.getOwnPropertyNames),
+    probe('Object.prototype.toString', () => Object.prototype.toString),
+    probe('RTCPeerConnection', () => window.RTCPeerConnection, true),
+    probe('Worker', () => window.Worker, true),
+    probe('fetch', () => window.fetch, true),
+    probe('Element#getBoundingClientRect', () => window.Element && Element.prototype.getBoundingClientRect),
+    probe('EventTarget#addEventListener', () => window.EventTarget && EventTarget.prototype.addEventListener),
+    probe('Permissions#query', () => window.Permissions && Permissions.prototype.query, true)
   ];
 
+  const structural = [];
+  const addStructural = (name, ok, value) => structural.push({ name, ok: !!ok, value: String(value) });
   const pluginType = Object.prototype.toString.call(navigator.plugins);
-  const structural = [
-    { name: 'navigator.plugins 类型', ok: pluginType === '[object PluginArray]', value: pluginType },
-    { name: 'document.all == null', ok: document.all == null, value: String(document.all == null) },
-    { name: 'navigator instanceof Navigator', ok: navigator instanceof Navigator, value: String(navigator instanceof Navigator) },
-    { name: 'window 类型', ok: Object.prototype.toString.call(window) === '[object Window]', value: Object.prototype.toString.call(window) }
-  ];
-  if (window.chrome) {
-    structural.push({ name: 'window.chrome 类型', ok: typeof window.chrome === 'object', value: typeof window.chrome });
+  addStructural('navigator.plugins 类型', pluginType === '[object PluginArray]', pluginType);
+  addStructural('document.all == null', document.all == null, String(document.all == null));
+  addStructural('navigator instanceof Navigator', window.Navigator && navigator instanceof Navigator, String(!!(window.Navigator && navigator instanceof Navigator)));
+  addStructural('window 类型', Object.prototype.toString.call(window) === '[object Window]', Object.prototype.toString.call(window));
+  if (window.chrome) addStructural('window.chrome 类型', typeof window.chrome === 'object', typeof window.chrome);
+  try {
+    addStructural('navigator 原型', Object.getPrototypeOf(navigator) === Navigator.prototype,
+      Object.getPrototypeOf(navigator) === Navigator.prototype ? 'Navigator.prototype' : '其他对象');
+    addStructural('navigator [[Class]]', Object.prototype.toString.call(navigator) === '[object Navigator]',
+      Object.prototype.toString.call(navigator));
+    addStructural('navigator.constructor', navigator.constructor === Navigator,
+      navigator.constructor === Navigator ? 'Navigator' : String(navigator.constructor && navigator.constructor.name));
+  } catch (error) {
+    addStructural('navigator 原型检查', false, error.message);
   }
+  try {
+    if (window.Screen) addStructural('screen instanceof Screen', screen instanceof Screen, String(screen instanceof Screen));
+    addStructural('screen [[Class]]', Object.prototype.toString.call(screen) === '[object Screen]',
+      Object.prototype.toString.call(screen));
+  } catch (error) {
+    addStructural('screen 类型', false, error.message);
+  }
+
+  let navigatorKeys = null;
+  try {
+    const protoKeys = Object.getOwnPropertyNames(Navigator.prototype);
+    const protoSet = new Set(protoKeys);
+    const ownKeys = Object.getOwnPropertyNames(navigator);
+    navigatorKeys = {
+      own: ownKeys.length,
+      proto: protoKeys.length,
+      ownOnly: ownKeys.filter((key) => !protoSet.has(key)).slice(0, 12)
+    };
+  } catch (error) { /* ignore */ }
 
   const patched = checks.filter((check) => check.status === 'patched');
   const missing = checks.filter((check) => check.status === 'missing' || check.status === 'error');
+  const absent = checks.filter((check) => check.status === 'absent');
   const structuralBad = structural.filter((item) => !item.ok);
   return {
     available: true,
     checks,
     structural,
+    navigatorKeys,
     total: checks.length,
+    nativeCount: checks.filter((check) => check.status === 'native').length,
     patchedCount: patched.length,
     missingCount: missing.length,
+    absentCount: absent.length,
     structuralBadCount: structuralBad.length
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 19. Cross-realm consistency (same-origin iframe / Worker / OffscreenCanvas)
+// ---------------------------------------------------------------------------
+// JS-injected anti-detect patches usually rewrite the main world only; a
+// fresh same-origin iframe, a Worker, or an OffscreenCanvas reveals the
+// unpatched values. Engine-level spoofs (C++ patches) stay consistent.
+const REALM_FIELDS = [
+  'userAgent', 'platform', 'language', 'languages', 'hardwareConcurrency',
+  'deviceMemory', 'maxTouchPoints', 'webdriver', 'vendor', 'oscpu',
+  'timeZone', 'devicePixelRatio', 'screen', 'userAgentData', 'chromeObject'
+];
+
+function realmSnapshot(win) {
+  const n = win.navigator || {};
+  const s = win.screen || {};
+  let timeZone = null;
+  try { timeZone = win.Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (error) { /* ignore */ }
+  return {
+    userAgent: n.userAgent || null,
+    platform: n.platform || null,
+    language: n.language || null,
+    languages: Array.isArray(n.languages) ? n.languages.join(',') : null,
+    hardwareConcurrency: n.hardwareConcurrency == null ? null : n.hardwareConcurrency,
+    deviceMemory: n.deviceMemory == null ? null : n.deviceMemory,
+    maxTouchPoints: n.maxTouchPoints == null ? null : n.maxTouchPoints,
+    webdriver: n.webdriver === undefined ? null : !!n.webdriver,
+    vendor: n.vendor === undefined ? null : n.vendor,
+    oscpu: n.oscpu === undefined ? null : n.oscpu,
+    timeZone,
+    devicePixelRatio: win.devicePixelRatio == null ? null : win.devicePixelRatio,
+    screen: s.width == null ? null : [s.width, s.height, s.availWidth, s.availHeight].join('x'),
+    userAgentData: !!n.userAgentData,
+    chromeObject: !!win.chrome
+  };
+}
+
+function compareRealmFields(main, other) {
+  const checked = [];
+  const mismatched = [];
+  REALM_FIELDS.forEach((field) => {
+    const a = main[field];
+    const b = other[field];
+    if (a == null || b == null) return;
+    checked.push(field);
+    if (String(a) !== String(b)) mismatched.push({ field, main: a, other: b });
+  });
+  return { checked, mismatched };
+}
+
+function realmDraw(ctx, width, height) {
+  ctx.clearRect(0, 0, width, height);
+  const gradient = ctx.createLinearGradient(0, 0, width, height);
+  gradient.addColorStop(0, '#f60');
+  gradient.addColorStop(1, '#069');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, width, height);
+  ctx.font = '16px sans-serif';
+  ctx.fillStyle = 'rgba(0,0,0,.85)';
+  ctx.fillText('realm fjord 123', 4, 22);
+  ctx.beginPath();
+  ctx.arc(width - 22, height - 18, 12, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,255,255,.7)';
+  ctx.fill();
+}
+
+function realmCanvasHash(doc, width = 120, height = 60) {
+  try {
+    const canvas = doc.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    realmDraw(ctx, width, height);
+    return fnv1aText(canvas.toDataURL());
+  } catch (error) {
+    return null;
+  }
+}
+
+function realmOffscreenHash(width = 120, height = 60) {
+  try {
+    if (typeof OffscreenCanvas === 'undefined') return null;
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    realmDraw(ctx, width, height);
+    return fnv1aBytes(ctx.getImageData(0, 0, width, height).data, 3);
+  } catch (error) {
+    return null;
+  }
+}
+
+function realmMainWebglRenderer() {
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl');
+    if (!gl) return null;
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    return debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+  } catch (error) {
+    return null;
+  }
+}
+
+const WORKER_REALM_SOURCE = [
+  "function fnv(bytes){var h=0x811c9dc5;for(var i=0;i<bytes.length;i+=3){h^=bytes[i];h=Math.imul(h,0x01000193)>>>0;}return ('00000000'+h.toString(16)).slice(-8);}",
+  "function draw(ctx,w,h){ctx.clearRect(0,0,w,h);var g=ctx.createLinearGradient(0,0,w,h);g.addColorStop(0,'#f60');g.addColorStop(1,'#069');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.font='16px sans-serif';ctx.fillStyle='rgba(0,0,0,.85)';ctx.fillText('realm fjord 123',4,22);ctx.beginPath();ctx.arc(w-22,h-18,12,0,Math.PI*2);ctx.fillStyle='rgba(255,255,255,.7)';ctx.fill();}",
+  "(function(){",
+  "  var out={navigator:{userAgent:navigator.userAgent,platform:navigator.platform,language:navigator.language,languages:(navigator.languages||[]).join(','),hardwareConcurrency:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory,maxTouchPoints:navigator.maxTouchPoints,vendor:navigator.vendor,webdriver:navigator.webdriver},timeZone:null,offscreenHash:null,offscreenError:null};",
+  "  try{out.timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone;}catch(e){}",
+  "  try{if(typeof OffscreenCanvas!=='undefined'){var oc=new OffscreenCanvas(120,60);var ctx=oc.getContext('2d');draw(ctx,120,60);var d=ctx.getImageData(0,0,120,60).data;out.offscreenHash=fnv(d);}}catch(e){out.offscreenError=String(e&&e.message||e);}",
+  "  postMessage(out);",
+  "})();"
+].join('\n');
+
+function collectWorkerRealm(timeoutMs = 1800) {
+  return new Promise((resolve) => {
+    if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL === 'undefined' || !URL.createObjectURL) {
+      resolve({ available: false, reason: 'Worker 不可用' });
+      return;
+    }
+    let worker = null;
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      try { if (worker) worker.terminate(); } catch (error) { /* ignore */ }
+      resolve(result);
+    };
+    try {
+      const url = URL.createObjectURL(new Blob([WORKER_REALM_SOURCE], { type: 'text/javascript' }));
+      worker = new Worker(url);
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (error) { /* ignore */ } }, 5000);
+      worker.onmessage = (event) => finish({ available: true, values: event.data || {} });
+      worker.onerror = (event) => finish({ available: false, reason: (event && event.message) || 'worker error' });
+      setTimeout(() => finish({ available: false, reason: 'timeout' }), timeoutMs);
+    } catch (error) {
+      finish({ available: false, reason: error.message });
+    }
+  });
+}
+
+async function collectIframeRealm() {
+  if (!document.body) return { available: false, reason: 'document.body 未就绪' };
+  const frame = document.createElement('iframe');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:absolute;left:-9999px;top:0;width:120px;height:60px;border:0;visibility:hidden;';
+  try {
+    const loaded = new Promise((resolve) => {
+      let done = false;
+      const finish = (value) => { if (!done) { done = true; resolve(value); } };
+      frame.onload = () => finish(true);
+      setTimeout(() => finish(false), 1500);
+      frame.src = 'about:blank';
+      document.body.appendChild(frame);
+    });
+    await loaded;
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+    if (!win || !doc) return { available: false, reason: '无法访问 iframe contentWindow' };
+    const values = realmSnapshot(win);
+    const canvasHash = realmCanvasHash(doc);
+    let webglRenderer = null;
+    try {
+      const canvas = doc.createElement('canvas');
+      const gl = canvas.getContext('webgl');
+      if (gl) {
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        webglRenderer = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      }
+    } catch (error) { /* ignore */ }
+    return { available: true, values, canvasHash, webglRenderer };
+  } catch (error) {
+    return { available: false, reason: error.message };
+  } finally {
+    try { frame.remove(); } catch (error) { /* ignore */ }
+  }
+}
+
+async function collectCrossRealm() {
+  if (typeof document === 'undefined') return { available: false, reason: '无 document' };
+  try {
+    const main = realmSnapshot(window);
+    main.canvasHash = realmCanvasHash(document);
+    main.offscreenHash = realmOffscreenHash();
+    const mainWebgl = realmMainWebglRenderer();
+    const results = await Promise.all([collectIframeRealm(), collectWorkerRealm()]);
+    const iframe = results[0];
+    const worker = results[1];
+    const mismatches = [];
+    let checked = 0;
+    if (iframe.available) {
+      const cmp = compareRealmFields(main, iframe.values);
+      checked += cmp.checked.length;
+      cmp.mismatched.forEach((item) => mismatches.push({
+        scope: 'iframe', field: item.field, main: item.main, other: item.other
+      }));
+      if (main.canvasHash && iframe.canvasHash) {
+        checked++;
+        if (main.canvasHash !== iframe.canvasHash) mismatches.push({
+          scope: 'iframe', field: 'canvasHash', main: main.canvasHash, other: iframe.canvasHash
+        });
+      }
+      if (mainWebgl && iframe.webglRenderer) {
+        checked++;
+        if (mainWebgl !== iframe.webglRenderer) mismatches.push({
+          scope: 'iframe', field: 'webglRenderer', main: mainWebgl, other: iframe.webglRenderer
+        });
+      }
+    }
+    if (worker.available && worker.values) {
+      const nav = worker.values.navigator || {};
+      const cmp = compareRealmFields(main, Object.assign({}, nav, { timeZone: worker.values.timeZone }));
+      checked += cmp.checked.length;
+      cmp.mismatched.forEach((item) => mismatches.push({
+        scope: 'worker', field: item.field, main: item.main, other: item.other
+      }));
+      if (main.offscreenHash && worker.values.offscreenHash) {
+        checked++;
+        if (main.offscreenHash !== worker.values.offscreenHash) mismatches.push({
+          scope: 'worker', field: 'offscreenHash', main: main.offscreenHash, other: worker.values.offscreenHash
+        });
+      }
+    }
+    return {
+      available: true,
+      checked,
+      mismatches,
+      mismatchCount: mismatches.length,
+      iframe: {
+        available: iframe.available,
+        reason: iframe.reason || null,
+        canvasHash: iframe.canvasHash || null,
+        webglRenderer: iframe.webglRenderer || null
+      },
+      worker: {
+        available: worker.available,
+        reason: worker.reason || null,
+        timeZone: worker.values ? (worker.values.timeZone || null) : null,
+        offscreenHash: worker.values ? (worker.values.offscreenHash || null) : null
+      },
+      offscreen: {
+        supported: typeof OffscreenCanvas !== 'undefined',
+        mainHash: main.offscreenHash || null,
+        workerHash: worker.values ? (worker.values.offscreenHash || null) : null
+      }
+    };
+  } catch (error) {
+    return { available: false, reason: error.message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 20. Proprietary navigator properties vs. the claimed UA
+// ---------------------------------------------------------------------------
+function collectUaTraits() {
+  const ua = navigator.userAgent || '';
+  const isFirefox = /Firefox\//.test(ua) && !/SeaMonkey/i.test(ua);
+  const isChromium = /Chrome\/|Chromium\/|Edg\//.test(ua) && !isFirefox;
+  const isEdge = /Edg\//.test(ua);
+  const isSafari = /Safari\//.test(ua) && !isChromium && !isFirefox;
+  const uaData = navigator.userAgentData || null;
+  let chromeKeys = [];
+  if (window.chrome && typeof window.chrome === 'object') {
+    try { chromeKeys = Object.keys(window.chrome).slice(0, 12); } catch (error) { /* ignore */ }
+  }
+  const props = {
+    userAgent: ua,
+    appName: navigator.appName || null,
+    appVersion: navigator.appVersion || null,
+    appCodeName: navigator.appCodeName || null,
+    product: navigator.product || null,
+    productSub: navigator.productSub || null,
+    vendor: navigator.vendor === undefined ? null : navigator.vendor,
+    vendorSub: navigator.vendorSub || null,
+    platform: navigator.platform || null,
+    oscpu: navigator.oscpu === undefined ? null : navigator.oscpu,
+    buildID: navigator.buildID === undefined ? null : String(navigator.buildID),
+    userAgentData: uaData ? {
+      present: true,
+      brands: (uaData.brands || []).map((b) => b.brand + '/' + b.version).join(', '),
+      platform: uaData.platform || null,
+      mobile: uaData.mobile
+    } : { present: false },
+    chromeObject: {
+      present: !!window.chrome,
+      type: typeof window.chrome,
+      keys: chromeKeys,
+      runtime: !!(window.chrome && window.chrome.runtime)
+    },
+    pdfViewerEnabled: typeof navigator.pdfViewerEnabled === 'boolean' ? navigator.pdfViewerEnabled : null,
+    pluginCount: navigator.plugins ? navigator.plugins.length : null,
+    mimeTypeCount: navigator.mimeTypes ? navigator.mimeTypes.length : null,
+    doNotTrack: navigator.doNotTrack === undefined ? null : navigator.doNotTrack,
+    cookieEnabled: navigator.cookieEnabled,
+    onLine: navigator.onLine
+  };
+  const issues = [];
+  const add = (level, title, detail) => issues.push({ level, title, detail });
+  if (isFirefox) {
+    if (uaData) add('bad', 'Firefox UA 却存在 userAgentData', 'Client Hints 是 Chromium 专有接口');
+    if (window.chrome) add('warn', 'Firefox UA 却存在 window.chrome', '可能被扩展或补丁注入');
+    if (props.vendor) add('warn', 'Firefox 的 navigator.vendor 通常为空字符串', '当前: ' + props.vendor);
+    if (props.oscpu == null) add('warn', 'Firefox 缺少 navigator.oscpu', '常见于只改了 UA / platform 的伪装');
+    if (props.buildID == null || props.buildID === '') add('warn', 'Firefox 缺少 navigator.buildID', '常见于只改了 UA 的伪装');
+    if (props.productSub && props.productSub !== '20100101') add('warn', 'Firefox 的 navigator.productSub 应为 20100101', '当前: ' + props.productSub);
+  } else if (isChromium) {
+    if (!uaData) add('warn', 'Chromium UA 却缺少 userAgentData', '可能是 UA 伪装、旧版本或精简 headless');
+    if (!window.chrome) add('warn', 'Chromium UA 却缺少 window.chrome', '可能被伪装或精简 headless');
+    if (props.vendor !== 'Google Inc.') add('warn', 'Chromium 的 navigator.vendor 应为 Google Inc.', '当前: ' + (props.vendor || '空'));
+    if (props.productSub !== '20030107') add('warn', 'Chromium 的 navigator.productSub 应为 20030107', '当前: ' + (props.productSub || '空'));
+    if (props.oscpu != null) add('warn', 'Chromium 不应有 navigator.oscpu', '当前: ' + props.oscpu);
+    if (props.buildID != null) add('warn', 'Chromium 不应有 navigator.buildID', '当前: ' + props.buildID);
+  } else if (isSafari) {
+    if (props.vendor !== 'Apple Computer, Inc.') add('warn', 'Safari 的 navigator.vendor 应为 Apple Computer, Inc.', '当前: ' + (props.vendor || '空'));
+    if (props.productSub !== '20030107') add('warn', 'Safari 的 navigator.productSub 应为 20030107', '当前: ' + (props.productSub || '空'));
+    if (uaData) add('warn', 'Safari UA 却存在 userAgentData', '可能被伪装');
+  }
+  if (props.appName && props.appName !== 'Netscape') add('bad', 'navigator.appName 异常', props.appName);
+  if (props.appCodeName && props.appCodeName !== 'Mozilla') add('bad', 'navigator.appCodeName 异常', props.appCodeName);
+  if (props.product && props.product !== 'Gecko') add('bad', 'navigator.product 异常', props.product);
+  return {
+    available: true,
+    isFirefox,
+    isChromium,
+    isEdge,
+    isSafari,
+    props,
+    issues,
+    issueCount: issues.length,
+    badCount: issues.filter((issue) => issue.level === 'bad').length
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 21. IP geolocation vs. timezone / language (optional online check)
+// ---------------------------------------------------------------------------
+const IP_LANGUAGE_MAP = {
+  CN: ['zh'], TW: ['zh'], HK: ['zh', 'en'], MO: ['zh', 'pt'],
+  JP: ['ja'], KR: ['ko'], US: ['en'], GB: ['en'], AU: ['en'], CA: ['en', 'fr'], NZ: ['en'], IE: ['en'],
+  SG: ['en', 'zh', 'ms', 'ta'], MY: ['ms', 'en', 'zh'], PH: ['en', 'tl'], IN: ['hi', 'en'],
+  DE: ['de'], AT: ['de'], CH: ['de', 'fr', 'it'], FR: ['fr'], BE: ['nl', 'fr', 'de'], NL: ['nl'],
+  ES: ['es'], MX: ['es'], AR: ['es'], CL: ['es'], CO: ['es'], PE: ['es'], BR: ['pt'], PT: ['pt'],
+  IT: ['it'], PL: ['pl'], CZ: ['cs'], SK: ['sk'], HU: ['hu'], RO: ['ro'], BG: ['bg'], GR: ['el'],
+  SE: ['sv'], NO: ['no', 'nb'], DK: ['da'], FI: ['fi'], EE: ['et'], LV: ['lv'], LT: ['lt'],
+  UA: ['uk'], RU: ['ru'], TR: ['tr'], IL: ['he'], SA: ['ar'], AE: ['ar'], EG: ['ar'], ZA: ['en', 'af'],
+  VN: ['vi'], TH: ['th'], ID: ['id'], KH: ['km'], MM: ['my'], LA: ['lo'], BN: ['ms']
+};
+
+function tzOffsetMinutes(tz) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date());
+    const name = (parts.find((p) => p.type === 'timeZoneName') || {}).value || '';
+    const match = name.match(/GMT([+-])(\d{1,2})(?::?(\d{2}))?/);
+    if (match) return (match[1] === '-' ? -1 : 1) * (parseInt(match[2], 10) * 60 + parseInt(match[3] || '0', 10));
+    if (name === 'GMT' || name === 'UTC') return 0;
+  } catch (error) { /* ignore */ }
+  return null;
+}
+
+function maskIp(ip) {
+  if (!ip) return null;
+  const text = String(ip);
+  if (text.indexOf(':') >= 0) {
+    const parts = text.split(':');
+    return parts.slice(0, 4).join(':') + '::';
+  }
+  const parts = text.split('.');
+  return parts.length === 4 ? parts[0] + '.' + parts[1] + '.*.*' : text;
+}
+
+async function fetchJsonWithTimeout(url, ms) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (controller) controller.abort(); }, ms);
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      signal: controller ? controller.signal : undefined
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeIpValue(ip) {
+  if (!ip) return '';
+  let s = String(ip).trim().toLowerCase();
+  if (s.indexOf('::ffff:') === 0 && s.indexOf('.') >= 0) s = s.slice(7);
+  if (s.indexOf(':') >= 0) {
+    s = s.split('%')[0];
+    const strip = (group) => group.replace(/^0+(?=.)/, '');
+    const halves = s.split('::');
+    if (halves.length > 1) {
+      const head = halves[0] ? halves[0].split(':') : [];
+      const tail = halves[1] ? halves[1].split(':') : [];
+      const missing = Math.max(0, 8 - head.length - tail.length);
+      s = head.concat(new Array(missing).fill('0')).concat(tail).map(strip).join(':');
+    } else {
+      s = s.split(':').map(strip).join(':');
+    }
+  }
+  return s;
+}
+
+function ipFamilyOf(ip) {
+  return normalizeIpValue(ip).indexOf(':') >= 0 ? 6 : 4;
+}
+
+// 比较两条出口路径看到的 IP：same / different / family-differs（IPv4 vs IPv6）/ unknown
+function compareIpVantage(a, b) {
+  if (!a || !b) return 'unknown';
+  const na = normalizeIpValue(a);
+  const nb = normalizeIpValue(b);
+  if (!na || !nb) return 'unknown';
+  if (ipFamilyOf(na) !== ipFamilyOf(nb)) return 'family-differs';
+  return na === nb ? 'same' : 'different';
+}
+
+async function probeCloudflareEdge(ms) {
+  // 同源 /api/tls：仅在 Cloudflare Workers 部署时存在，返回边缘看到的客户端 IP 与 colo。
+  try {
+    const data = await fetchJsonWithTimeout('/api/tls', ms);
+    if (!data || !data.clientIp) {
+      return { available: false, source: '同源 /api/tls', error: '响应中没有 clientIp（本地静态服务或旧版部署）' };
+    }
+    return {
+      available: true, source: '同源 /api/tls', ip: data.clientIp,
+      ipMasked: maskIp(data.clientIp), ipFamily: ipFamilyOf(data.clientIp),
+      colo: data.colo || null, country: data.country || null, asn: data.asn || null,
+      asOrganization: data.asOrganization || null
+    };
+  } catch (error) {
+    return { available: false, source: '同源 /api/tls', error: (error && error.message) || 'error' };
+  }
+}
+
+async function probeReachability(url, ms) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(() => { if (controller) controller.abort(); }, ms);
+  const now = () => ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now());
+  const start = now();
+  try {
+    await fetch(url, {
+      mode: 'no-cors', cache: 'no-store', referrerPolicy: 'no-referrer',
+      signal: controller ? controller.signal : undefined
+    });
+    return { reachable: true, latencyMs: Math.round(now() - start), error: null };
+  } catch (error) {
+    const timedOut = !!(error && error.name === 'AbortError');
+    return { reachable: false, latencyMs: Math.round(now() - start), error: timedOut ? 'timeout' : ((error && error.message) || 'error') };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function collectIpLocale() {
+  if (typeof fetch !== 'function') return { available: false, reason: 'fetch 不可用' };
+  try {
+    if (new URLSearchParams(location.search).get('ip') === '0') {
+      return { available: false, disabled: true, reason: 'URL ?ip=0 已关闭在线检测' };
+    }
+  } catch (error) { /* ignore */ }
+
+  // 海外视点：ipwho.is → geojs.io → ip-api.com（仅 HTTP，HTTPS 部署下会被混合内容拦截）→ ipinfo.io
+  const sources = [
+    {
+      name: 'ipwho.is',
+      url: 'https://ipwho.is/',
+      parse: (data) => data && data.success !== false && data.ip ? {
+        ip: data.ip, countryCode: data.country_code || null, country: data.country || null,
+        region: data.region || null, city: data.city || null,
+        timeZone: (data.timezone && (data.timezone.id || data.timezone)) || null,
+        isp: (data.connection && (data.connection.isp || data.connection.org)) || null
+      } : null
+    },
+    {
+      name: 'geojs.io',
+      url: 'https://get.geojs.io/v1/ip/geo.json',
+      parse: (data) => data && data.ip ? {
+        ip: data.ip, countryCode: data.country_code || null, country: data.country || null,
+        region: data.region || null, city: data.city || null,
+        timeZone: data.timezone || null,
+        isp: data.organization_name || data.organization || null
+      } : null
+    },
+    {
+      name: 'ip-api.com',
+      url: 'http://ip-api.com/json/?fields=status,country,countryCode,regionName,city,timezone,query,isp',
+      parse: (data) => data && data.status === 'success' ? {
+        ip: data.query, countryCode: data.countryCode || null, country: data.country || null,
+        region: data.regionName || null, city: data.city || null,
+        timeZone: data.timezone || null, isp: data.isp || null
+      } : null
+    },
+    {
+      name: 'ipinfo.io',
+      url: 'https://ipinfo.io/json',
+      parse: (data) => data && data.ip ? {
+        ip: data.ip, countryCode: data.country || null, country: null,
+        region: data.region || null, city: data.city || null,
+        timeZone: data.timezone || null, isp: data.org || null
+      } : null
+    }
+  ];
+
+  // 国内视点：myip.ipip.net（ipip.net 国内库）→ ip.zxinc.org（国内 IP 库，CORS 回显 Origin）。
+  // 类似 ip111.cn 的「从国内测试」：同一个浏览器经不同路由到达国内服务时，看到的出口 IP 可能不同。
+  const domesticSources = [
+    {
+      name: 'myip.ipip.net',
+      url: 'https://myip.ipip.net/json',
+      parse: (data) => {
+        const d = data && data.data;
+        if (!d || !d.ip) return null;
+        const loc = Array.isArray(d.location) ? d.location : [];
+        return {
+          ip: d.ip,
+          location: loc.filter(Boolean).join(' ') || null,
+          isp: loc[4] || loc[3] || null
+        };
+      }
+    },
+    {
+      name: 'ip.zxinc.org',
+      url: 'https://ip.zxinc.org/api.php?type=json',
+      parse: (data) => {
+        const d = data && data.data;
+        if (!d || !d.myip) return null;
+        return { ip: d.myip, location: d.location || d.country || null, isp: d.local || null };
+      }
+    }
+  ];
+
+  const geoTask = (async () => {
+    const deadline = Date.now() + 3500;
+    const errors = [];
+    let geo = null;
+    let source = null;
+    for (const src of sources) {
+      const remaining = deadline - Date.now();
+      if (remaining < 300) break;
+      try {
+        const data = await fetchJsonWithTimeout(src.url, Math.min(2500, remaining));
+        const parsed = src.parse(data);
+        if (parsed && parsed.ip) { geo = parsed; source = src.name; break; }
+        errors.push(src.name + ': 空响应');
+      } catch (error) {
+        errors.push(src.name + ': ' + (error && error.name === 'AbortError' ? 'timeout' : ((error && error.message) || 'error')));
+      }
+    }
+    return { geo, source, errors };
+  })();
+
+  const domesticTask = (async () => {
+    const deadline = Date.now() + 3000;
+    const errors = [];
+    for (const src of domesticSources) {
+      const remaining = deadline - Date.now();
+      if (remaining < 300) break;
+      try {
+        const data = await fetchJsonWithTimeout(src.url, Math.min(2500, remaining));
+        const parsed = src.parse(data);
+        if (parsed && parsed.ip) {
+          return {
+            available: true, source: src.name, ip: parsed.ip, ipMasked: maskIp(parsed.ip),
+            ipFamily: ipFamilyOf(parsed.ip), location: parsed.location || null, isp: parsed.isp || null, error: null
+          };
+        }
+        errors.push(src.name + ': 空响应');
+      } catch (error) {
+        errors.push(src.name + ': ' + (error && error.name === 'AbortError' ? 'timeout' : ((error && error.message) || 'error')));
+      }
+    }
+    return { available: false, source: null, ip: null, ipMasked: null, ipFamily: null, location: null, isp: null, error: errors.join('; ') || '国内视点接口不可用' };
+  })();
+
+  const httpsPage = typeof location !== 'undefined' && location.protocol === 'https:';
+  const cloudflareTask = httpsPage
+    ? probeCloudflareEdge(2500)
+    : Promise.resolve({ available: false, source: '同源 /api/tls', error: '非 HTTPS 页面（本地预览跳过）' });
+
+  const [geoResult, domestic, cloudflare, google, baidu] = await Promise.all([
+    geoTask,
+    domesticTask,
+    cloudflareTask,
+    probeReachability('https://www.google.com/generate_204', 3200),
+    probeReachability('https://www.baidu.com/favicon.ico', 2000)
+  ]);
+
+  const geo = geoResult.geo;
+  const source = geoResult.source;
+  const errors = geoResult.errors;
+  const geoAvailable = !!(geo && geo.ip);
+
+  let browserTimeZone = null;
+  try { browserTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch (error) { /* ignore */ }
+  const browserOffsetMinutes = -new Date().getTimezoneOffset();
+  const geoTz = geo ? geo.timeZone : null;
+  const ipOffsetMinutes = geoTz ? tzOffsetMinutes(geoTz) : null;
+  let timeZoneMatch = 'unknown';
+  if (browserTimeZone && geoTz) {
+    if (browserTimeZone === geoTz) timeZoneMatch = 'exact';
+    else if (ipOffsetMinutes != null && ipOffsetMinutes === browserOffsetMinutes) timeZoneMatch = 'offset';
+    else timeZoneMatch = 'mismatch';
+  } else if (ipOffsetMinutes != null) {
+    timeZoneMatch = ipOffsetMinutes === browserOffsetMinutes ? 'offset' : 'mismatch';
+  }
+  const languages = Array.isArray(navigator.languages) ? navigator.languages.slice() : [];
+  const primary = String(navigator.language || languages[0] || '').split('-')[0].toLowerCase();
+  const expectedLanguages = geo && geo.countryCode ? (IP_LANGUAGE_MAP[geo.countryCode] || null) : null;
+  let languageMatch = 'unknown';
+  if (expectedLanguages) {
+    const all = [navigator.language].concat(languages).filter(Boolean)
+      .map((tag) => String(tag).split('-')[0].toLowerCase());
+    languageMatch = expectedLanguages.indexOf(primary) >= 0
+      ? 'match'
+      : (all.some((tag) => expectedLanguages.indexOf(tag) >= 0) ? 'partial' : 'mismatch');
+  }
+
+  const domesticVantage = {
+    available: domestic.available, source: domestic.source,
+    ipMasked: domestic.ipMasked, ipFamily: domestic.ipFamily,
+    location: domestic.location, isp: domestic.isp, error: domestic.error
+  };
+  const overseasVantage = {
+    available: geoAvailable, source: geoAvailable ? source : null,
+    ipMasked: geoAvailable ? maskIp(geo.ip) : null, ipFamily: geoAvailable ? ipFamilyOf(geo.ip) : null,
+    countryCode: geoAvailable ? (geo.countryCode || null) : null,
+    region: geoAvailable ? (geo.region || null) : null, city: geoAvailable ? (geo.city || null) : null,
+    error: geoAvailable ? null : (errors.join('; ') || '海外视点接口不可用')
+  };
+  const cloudflareVantage = {
+    available: cloudflare.available, source: cloudflare.source,
+    ipMasked: cloudflare.ipMasked || null, ipFamily: cloudflare.ipFamily || null,
+    colo: cloudflare.colo || null, country: cloudflare.country || null, error: cloudflare.error || null
+  };
+
+  const rawDomestic = domestic.available ? domestic.ip : null;
+  const rawOverseas = geoAvailable ? geo.ip : null;
+  const rawCloudflare = cloudflare.available ? cloudflare.ip : null;
+  const domesticVsOverseas = compareIpVantage(rawDomestic, rawOverseas);
+  const cloudflareVsDomestic = compareIpVantage(rawCloudflare, rawDomestic);
+  const cloudflareVsOverseas = compareIpVantage(rawCloudflare, rawOverseas);
+  const knownPairs = [domesticVsOverseas, cloudflareVsDomestic, cloudflareVsOverseas].filter((v) => v === 'same' || v === 'different');
+  const routeConsistent = knownPairs.length ? knownPairs.every((v) => v === 'same') : null;
+  const splitRoute = routeConsistent === false;
+
+  const available = geoAvailable || domestic.available || cloudflare.available;
+  return {
+    available,
+    reason: available ? undefined : (errors.join('; ') || domestic.error || cloudflare.error || '所有 IP 接口不可用'),
+    source: source || null,
+    ipMasked: geoAvailable ? maskIp(geo.ip) : (domestic.ipMasked || cloudflare.ipMasked || null),
+    countryCode: geo ? geo.countryCode : null,
+    country: geo ? geo.country : null,
+    region: geo ? geo.region : null,
+    city: geo ? geo.city : null,
+    isp: geo ? geo.isp : null,
+    ipTimeZone: geoTz || null,
+    ipOffsetMinutes,
+    browserTimeZone,
+    browserOffsetMinutes,
+    timeZoneMatch,
+    languagePrimary: primary,
+    expectedLanguages,
+    languageMatch,
+    vantages: {
+      domestic: domesticVantage,
+      overseas: overseasVantage,
+      cloudflare: cloudflareVantage,
+      google: { reachable: google.reachable, latencyMs: google.latencyMs, error: google.error || null },
+      baidu: { reachable: baidu.reachable, latencyMs: baidu.latencyMs, error: baidu.error || null }
+    },
+    route: {
+      domesticVsOverseas,
+      cloudflareVsDomestic,
+      cloudflareVsOverseas,
+      routeConsistent,
+      splitRoute
+    }
   };
 }
 
@@ -962,7 +2147,10 @@ export async function collectSupplementalFingerprint() {
     canvasExtra: collectCanvasExtra(),
     envDetails: collectEnvDetails(),
     contentBlockers: collectContentBlockers(),
-    tamper: collectTamperCheck()
+    tamper: collectTamperCheck(),
+    crossRealm: collectCrossRealm(),
+    uaTraits: collectUaTraits(),
+    ipLocale: collectIpLocale()
   };
   const entries = await Promise.all(
     Object.entries(tasks).map(async ([key, promise]) => {

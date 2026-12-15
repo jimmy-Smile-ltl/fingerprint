@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "defaults": {
+    "runs": 3,
+    "timeoutSec": 75,
+    "tls": true,
+    "tlsTimeoutSec": 8
+  },
+  "targets": [
+    {
+      "id": "chrome",
+      "label": "Chrome（本机，直接启动，无自动化参数）",
+      "category": "ordinary",
+      "kind": "chromium-exec",
+      "executable": "chrome",
+      "headless": false
+    },
+    {
+      "id": "edge",
+      "label": "Edge（本机，直接启动，无自动化参数）",
+      "category": "ordinary",
+      "kind": "chromium-exec",
+      "executable": "edge",
+      "headless": false
+    },
+    {
+      "id": "chrome-headless",
+      "label": "Chrome（本机，headless=new）",
+      "category": "ordinary",
+      "kind": "chromium-exec",
+      "executable": "chrome",
+      "headless": true
+    },
+    {
+      "id": "pw-chromium",
+      "label": "Playwright Chromium（自动化基线）",
+      "category": "ordinary",
+      "kind": "playwright",
+      "browser": "chromium",
+      "headless": true
+    },
+    {
+      "id": "pw-firefox",
+      "label": "Playwright Firefox（自动化基线）",
+      "category": "ordinary",
+      "kind": "playwright",
+      "browser": "firefox",
+      "headless": true
+    },
+    {
+      "id": "patchright",
+      "label": "Patchright Chromium（反检测驱动）",
+      "category": "ordinary",
+      "kind": "patchright",
+      "headless": true
+    }
+  ]
+}
