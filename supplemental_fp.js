@@ -11,6 +11,7 @@
  */
 
 import md5 from 'blueimp-md5';
+import './env_audit.js';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -2126,6 +2127,342 @@ async function collectIpLocale() {
 }
 
 // ---------------------------------------------------------------------------
+// 22. Volcengine WAF-style seeded browser challenge (local, observational)
+//
+// 逆向自 xinpianchang.com 页面内联的火山引擎 WAF 校验脚本：
+//   <script id="__waf_verification_challenge"> + 一段内联 JS 生成 _waf_verification_proof cookie。
+// 该脚本先采集浏览器基线指纹（UA 哈希、UA-CH 哈希、platform、语言、webdriver 位掩码、
+// plugins/mimeTypes、硬件、屏幕、触点数），再用随机 seed 串起 7 个探针（网格布局、
+// Canvas 回读、iframe 跨上下文 Number、Blob Worker 往返、WebGL readPixels、事件循环时序、
+// 结构检查）。本函数只在本页用随机种子复刻同一套算法，不创建 cookie、不发起请求。
+// ---------------------------------------------------------------------------
+function randomSeedHex(byteLength = 24) {
+  try {
+    const bytes = new Uint8Array(byteLength);
+    crypto.getRandomValues(bytes);
+    return Array.from(bytes, (b) => (b < 16 ? '0' : '') + b.toString(16)).join('');
+  } catch (error) {
+    let out = '';
+    for (let i = 0; i < byteLength * 2; i++) out += Math.floor(Math.random() * 16).toString(16);
+    return out;
+  }
+}
+
+async function sha256Hex(text) {
+  try {
+    if (typeof crypto !== 'undefined' && crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
+      return Array.from(new Uint8Array(buf), (b) => (b < 16 ? '0' : '') + b.toString(16)).join('');
+    }
+  } catch (error) { /* ignore */ }
+  // 非安全上下文兜底：8 段 FNV-1a 拼成 64 hex，仅用于本地展示
+  const s = String(text);
+  return (fnv1aText(s) + fnv1aText(s.split('').reverse().join('')) + fnv1aText('1' + s) + fnv1aText(s + '2') +
+    fnv1aText('3' + s) + fnv1aText(s + '4') + fnv1aText('5' + s) + fnv1aText(s + '6'));
+}
+
+function wafBrowserMajor(uaText) {
+  const patterns = [
+    /(?:Edg|EdgA|EdgiOS)\/(\d+)/, /OPR\/(\d+)/, /(?:Chrome|CriOS)\/(\d+)/,
+    /(?:Firefox|FxiOS)\/(\d+)/, /Version\/(\d+).*Safari/
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(uaText);
+    if (match) return parseInt(match[1], 10);
+  }
+  return null;
+}
+
+function wafNormalize(text) {
+  return String(text || '').toLowerCase().replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+}
+
+function wafSeedByte(seedHash, index) {
+  return parseInt(seedHash.slice(2 * index, 2 * index + 2), 16);
+}
+
+function wafProbeGrid(seedHash) {
+  const t = 40 + wafSeedByte(seedHash, 0) % 41;
+  const h = 20 + wafSeedByte(seedHash, 1) % 31;
+  const x = wafSeedByte(seedHash, 2) % 7;
+  const y = wafSeedByte(seedHash, 3) % 7;
+  const div = document.createElement('div');
+  div.style.cssText = 'position:fixed;left:-10000px;top:-10000px;display:grid;box-sizing:border-box;width:' +
+    t + 'px;height:' + h + 'px;transform:translate(' + x + 'px,' + y + 'px);';
+  document.documentElement.appendChild(div);
+  const rect = div.getBoundingClientRect();
+  div.remove();
+  return {
+    result: [Math.round(100 * rect.width), Math.round(100 * rect.height), t, h].join(','),
+    expected: [t * 100, h * 100, t, h].join(',')
+  };
+}
+
+function wafProbeCanvas(seedHash) {
+  const r = wafSeedByte(seedHash, 0);
+  const g = wafSeedByte(seedHash, 1);
+  const b = wafSeedByte(seedHash, 2);
+  const expected = [r, g, b, 255].join(',');
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2; canvas.height = 2;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.getImageData !== 'function') return { result: 'unsupported', expected };
+    ctx.fillStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
+    ctx.fillRect(0, 0, 2, 2);
+    const px = ctx.getImageData(0, 0, 1, 1).data;
+    return { result: [px[0], px[1], px[2], px[3]].join(','), expected };
+  } catch (error) {
+    return { result: 'error', expected };
+  }
+}
+
+function wafProbeIframe(seedHash) {
+  const value = parseInt(seedHash.slice(0, 8), 16) >>> 0;
+  const expected = String((2779096485 ^ value) >>> 0);
+  const frame = document.createElement('iframe');
+  frame.style.cssText = 'display:none';
+  try {
+    document.documentElement.appendChild(frame);
+    const win = frame.contentWindow;
+    return { result: String(win.Number((2779096485 ^ value) >>> 0)), expected };
+  } catch (error) {
+    return { result: 'error', expected };
+  } finally {
+    try { frame.remove(); } catch (error) { /* ignore */ }
+  }
+}
+
+function wafProbeWorker(seedHash, timeoutMs = 800) {
+  const value = parseInt(seedHash.slice(0, 8), 16) >>> 0;
+  const expected = String((value ^ 1515870810) >>> 0);
+  return new Promise((resolve) => {
+    if (typeof Worker !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+      resolve({ result: 'unsupported', expected });
+      return;
+    }
+    let url = null;
+    let worker = null;
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try { if (worker) worker.terminate(); } catch (error) { /* ignore */ }
+      try { if (url) URL.revokeObjectURL(url); } catch (error) { /* ignore */ }
+      resolve({ result, expected });
+    };
+    const timer = setTimeout(() => finish('timeout'), timeoutMs);
+    try {
+      url = URL.createObjectURL(new Blob(['onmessage=function(e){postMessage((e.data^1515870810)>>>0)}'], { type: 'application/javascript' }));
+      worker = new Worker(url);
+    } catch (error) {
+      finish('unsupported');
+      return;
+    }
+    worker.onmessage = (event) => finish(String(event.data));
+    worker.onerror = () => finish('error');
+    worker.postMessage(value);
+  });
+}
+
+function wafProbeWebgl(seedHash) {
+  const first = wafSeedByte(seedHash, 0);
+  const expected = [first, 0, 0, 255].join(',');
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (!gl) return { result: 'unsupported', expected };
+    gl.clearColor(first / 255, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    const out = new Uint8Array(4);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+    return { result: Array.prototype.join.call(out, ','), expected };
+  } catch (error) {
+    return { result: 'unsupported', expected };
+  }
+}
+
+function wafProbeEventLoop(timeoutMs = 600) {
+  const expected = 'pt';
+  return new Promise((resolve) => {
+    if (typeof Promise !== 'function' || typeof setTimeout !== 'function') {
+      resolve({ result: 'unsupported', expected });
+      return;
+    }
+    const out = [];
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      resolve({ result, expected });
+    };
+    const timer = setTimeout(() => finish('timeout'), timeoutMs);
+    try {
+      Promise.resolve().then(() => out.push('p'));
+      setTimeout(() => { out.push('t'); finish(out.join('')); }, 0);
+    } catch (error) {
+      finish('error');
+    }
+  });
+}
+
+function wafProbeStructure() {
+  let getterOk = 0;
+  try {
+    const desc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'webdriver');
+    getterOk = desc && typeof desc.get === 'function' ? 1 : 0;
+  } catch (error) { /* ignore */ }
+  const workerOk = typeof Worker === 'function' ? 1 : 0;
+  const canvasOk = typeof HTMLCanvasElement === 'function' ? 1 : 0;
+  return { result: [getterOk, workerOk, canvasOk].join(','), expected: '1,1,1' };
+}
+
+async function collectWafChallenge() {
+  if (typeof document === 'undefined' || typeof navigator === 'undefined') return { available: false, reason: '无 document' };
+  try {
+    const seed = randomSeedHex();
+    const ua = navigator.userAgent || '';
+    const uaHash = (await sha256Hex(wafNormalize(ua))).slice(0, 16);
+    const uaData = navigator.userAgentData || null;
+    let chHash = '';
+    if (uaData) {
+      const brands = (uaData.brands || []).map((b) => wafNormalize(b.brand)).sort();
+      chHash = (await sha256Hex(brands.join(',') + '|' + wafNormalize(uaData.platform) + '|' + (uaData.mobile ? '1' : '0'))).slice(0, 16);
+    }
+    let webdriverGetter = null;
+    let webdriverNative = null;
+    try {
+      if (typeof Navigator === 'function') {
+        const desc = Object.getOwnPropertyDescriptor(Navigator.prototype, 'webdriver');
+        webdriverGetter = !!(desc && typeof desc.get === 'function');
+        if (webdriverGetter) webdriverNative = /\{\s*\[native code\]\s*\}/.test(Function.prototype.toString.call(desc.get));
+      }
+    } catch (error) { /* ignore */ }
+    const languages = navigator.languages;
+    const firstLanguage = (languages && typeof languages.length === 'number' && languages.length > 0)
+      ? String(languages[0]) : (navigator.language ? String(navigator.language) : '');
+    const touchSupported = 'ontouchstart' in window;
+    let flags = 0;
+    if (navigator.webdriver === true) flags |= 1;
+    if (Object.prototype.hasOwnProperty.call(navigator, 'webdriver')) flags |= 2;
+    if (webdriverGetter !== null) flags |= 4;
+    if (webdriverNative) flags |= 8;
+    if (touchSupported) { flags |= 16; flags |= 32; }
+    if (uaData) flags |= 64;
+    const flagBits = [
+      { bit: 1, name: 'navigator.webdriver === true', on: !!(flags & 1) },
+      { bit: 2, name: 'webdriver 是 navigator 自有属性', on: !!(flags & 2) },
+      { bit: 4, name: 'Navigator.prototype.webdriver getter 存在', on: !!(flags & 4) },
+      { bit: 8, name: 'getter 源码含 [native code]', on: !!(flags & 8) },
+      { bit: 16, name: 'ontouchstart in window', on: !!(flags & 16) },
+      { bit: 32, name: '触屏可用（同 16 位）', on: !!(flags & 32) },
+      { bit: 64, name: 'navigator.userAgentData 存在', on: !!(flags & 64) }
+    ];
+    const screenInfo = [
+      Number(screen.width), Number(screen.height), Number(screen.availWidth), Number(screen.availHeight),
+      Number(screen.colorDepth), Number(screen.pixelDepth),
+      typeof devicePixelRatio === 'number' ? devicePixelRatio : null
+    ];
+    const baseFields = {
+      uaHash,
+      browserMajor: wafBrowserMajor(ua),
+      chHash,
+      platform: String(navigator.platform || ''),
+      firstLanguage: firstLanguage || '',
+      flags,
+      plugins: navigator.plugins && typeof navigator.plugins.length === 'number' ? navigator.plugins.length : null,
+      mimeTypes: navigator.mimeTypes && typeof navigator.mimeTypes.length === 'number' ? navigator.mimeTypes.length : null,
+      hardwareConcurrency: typeof navigator.hardwareConcurrency === 'number' ? navigator.hardwareConcurrency : null,
+      deviceMemory: typeof navigator.deviceMemory === 'number' ? navigator.deviceMemory : null,
+      screen: screenInfo,
+      maxTouchPoints: typeof navigator.maxTouchPoints === 'number' ? navigator.maxTouchPoints : null
+    };
+    const base = [
+      baseFields.uaHash, baseFields.browserMajor, baseFields.chHash, baseFields.platform, baseFields.firstLanguage,
+      baseFields.flags, baseFields.plugins, baseFields.mimeTypes, baseFields.hardwareConcurrency,
+      baseFields.deviceMemory, baseFields.screen, baseFields.maxTouchPoints
+    ];
+
+    const probeDefs = [
+      { id: 101, name: 'CSS 网格布局测量', run: (h) => wafProbeGrid(h) },
+      { id: 102, name: 'Canvas 2D 像素回读', run: (h) => wafProbeCanvas(h) },
+      { id: 104, name: 'iframe 跨上下文 Number', run: (h) => wafProbeIframe(h) },
+      { id: 103, name: 'Blob Worker 往返计算', run: (h) => wafProbeWorker(h) },
+      { id: 105, name: 'WebGL clear + readPixels', run: (h) => wafProbeWebgl(h) },
+      { id: 106, name: 'Promise / setTimeout 时序', run: () => wafProbeEventLoop() },
+      { id: 107, name: '结构检查（getter / Worker / Canvas）', run: () => wafProbeStructure() }
+    ];
+    const entries = [];
+    const probes = [];
+    for (const def of probeDefs) {
+      // 与 WAF 一致：第一个探针直接用 seed，之后 = seed + "|" + 之前所有 "id=result"
+      const probeInput = entries.length ? (seed + '|' + entries.join('|')) : seed;
+      const probeSeedHash = await sha256Hex(probeInput);
+      let outcome;
+      try {
+        outcome = await def.run(probeSeedHash);
+      } catch (error) {
+        outcome = { result: 'error', expected: '' };
+      }
+      const result = String(outcome.result);
+      const expected = outcome.expected == null ? '' : String(outcome.expected);
+      let ok = null;
+      if (result === 'unsupported' || result === 'timeout' || result === 'error') {
+        ok = null;
+      } else if (def.id === 105) {
+        const got = result.split(',').map(Number);
+        const exp = expected.split(',').map(Number);
+        ok = got.length === 4 && exp.length === 4 && Math.abs(got[0] - exp[0]) <= 1 &&
+          got[1] === 0 && got[2] === 0 && got[3] === 255;
+      } else {
+        ok = result === expected;
+      }
+      entries.push(def.id + '=' + result);
+      probes.push({ id: def.id, name: def.name, result, expected, ok });
+    }
+    const mismatches = probes.filter((probe) => probe.ok === false).map((probe) => probe.id);
+    const unsupported = probes.filter((probe) => probe.ok === null).map((probe) => probe.id);
+    const chainDigest = (await sha256Hex(JSON.stringify([base, probes.map((probe) => probe.result)]))).slice(0, 16);
+    return {
+      available: true,
+      algorithm: 'sha256',
+      seedMasked: seed.slice(0, 12) + '…',
+      seedLength: seed.length,
+      base,
+      baseFields,
+      flagBits,
+      probes,
+      probeOrder: probeDefs.map((def) => def.id),
+      mismatchCount: mismatches.length,
+      mismatches,
+      unsupportedCount: unsupported.length,
+      unsupported,
+      allOk: mismatches.length === 0,
+      chainDigest,
+      note: '本地用随机种子复刻火山引擎 WAF 风格挑战；不写 cookie、不发起挑战请求、不上报'
+    };
+  } catch (error) {
+    return { available: false, reason: (error && error.message) || 'error' };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 23. Browser environment audit (delegates to standalone env_audit.js)
+// ---------------------------------------------------------------------------
+async function collectEnvAudit() {
+  try {
+    if (typeof globalThis.__fpCollectEnvAudit !== 'function') {
+      return { available: false, reason: 'env_audit.js 未加载' };
+    }
+    return await globalThis.__fpCollectEnvAudit();
+  } catch (error) {
+    return { available: false, reason: (error && error.message) || 'error' };
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Orchestrator
 // ---------------------------------------------------------------------------
 export async function collectSupplementalFingerprint() {
@@ -2150,7 +2487,9 @@ export async function collectSupplementalFingerprint() {
     tamper: collectTamperCheck(),
     crossRealm: collectCrossRealm(),
     uaTraits: collectUaTraits(),
-    ipLocale: collectIpLocale()
+    ipLocale: collectIpLocale(),
+    wafChallenge: collectWafChallenge(),
+    envAudit: collectEnvAudit()
   };
   const entries = await Promise.all(
     Object.entries(tasks).map(async ([key, promise]) => {

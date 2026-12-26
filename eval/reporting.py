@@ -643,6 +643,14 @@ def render_markdown(summary):
                 ", ".join(signals.get("automationIssues") or []) or "无",
                 ("（BotD 信号: " + ", ".join(str(x) for x in bot_kinds) + "）") if bot_kinds else "",
                 _fmt(signals.get("tamperPatched"))))
+            if signals.get("wafFlags") is not None:
+                lines.append("- WAF 挑战：webdriver 位掩码 %s；探针异常 %s 个，不支持 %s 个" % (
+                    _fmt(signals.get("wafFlags")), _fmt(signals.get("wafProbeMismatches")),
+                    _fmt(signals.get("wafProbeUnsupported"))))
+            if signals.get("envAuditProperties") is not None:
+                lines.append("- 环境属性审计：%s 项属性 / %s 个函数，异常 %s 项" % (
+                    _fmt(signals.get("envAuditProperties")), _fmt(signals.get("envAuditFunctions")),
+                    _fmt(signals.get("envAuditAnomalies"))))
             if signals.get("ipDomesticMasked") or signals.get("ipOverseasMasked"):
                 route_ok = signals.get("ipRouteConsistent")
                 route_text = "一致" if route_ok is True else "不一致（分流/代理）" if route_ok is False else "无法比较"

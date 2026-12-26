@@ -13,9 +13,12 @@
 既可以在真实浏览器中一键采集自己的设备指纹，也可以在 Node.js 中把这份报告注入补环境，
 让无头环境输出与真实浏览器完全一致的指纹。
 
+> 🛡️ **独立浏览器环境检测脚本**：[`env_audit.js`](env_audit.js) — 可直接粘贴到任意页面 DevTools Console 或通过 Playwright 注入，只读检查 **74 项属性描述符 / 44 个函数与 getter 的 `toString` / 21 个宿主原型 / 8 类 DOM 集合 / 7 个键集 / eval 语义 / iframe 跨 realm**。在线页面的「环境检测脚本」标签页可下载、复制并查看实时结果；完整清单见 [`docs/env-audit.md`](docs/env-audit.md)。详见[下方章节](#️-浏览器环境检测脚本-env_auditjs)。
+
 ## 目录
 
 - [✨ 特性](#-特性)
+- [🛡️ 浏览器环境检测脚本 env_audit.js](#️-浏览器环境检测脚本-env_auditjs)
 - [📁 目录结构](#-目录结构)
 - [🚀 快速开始](#-快速开始)
 - [🧰 API 速览](#-api-速览)
@@ -27,13 +30,16 @@
 
 ## ✨ 特性
 
+- **独立环境检测脚本**（`env_audit.js`）：可粘贴到任意页面 Console 或 Playwright 注入，逐项检查 74 个属性描述符（原型 / 实例、getter / 值、是否原生）、44 个函数与 getter 的 `[native code]` 与自有 `toString` 覆盖、21 个宿主对象原型链、8 类 DOM 集合、7 个键集与 for-in 数量、eval 语义与 iframe 跨 realm——覆盖火山引擎 WAF 与瑞数同款环境检查面
+- **站点环境检测（输入 URL）**：网页「站点环境检测」标签页 + 本机探针服务 `tools/site_env_probe.py` —— 输入 URL 后用真实浏览器打开，输出首屏状态 / 拦截页、WAF 厂商线索、环境检测关键词、`_waf_verification_proof` 解码与 `env_audit.js` 摘要；也可命令行运行
 - **六大核心维度**（`all_fp.js`）：Canvas（基础 + 高级）、WebGL（硬件参数 + 着色器像素）、
   Audio、字体、硬件、时区，浏览器与 Node.js 双环境通用
-- **31 个维度全面覆盖**：核心六维 + WebGL2/WebGPU、WebRTC、Client Hints、插件/扩展、媒体/语音、
+- **33 个维度全面覆盖**：核心六维 + WebGL2/WebGPU、WebRTC、Client Hints、插件/扩展、媒体/语音、
   权限/存储、电池/传感器（含电池校验与能力接口）、编解码/DRM、CSS/DOM、JS 引擎、屏幕与品牌、
   扩展字体/Canvas（含 WebGL/Audio 重复渲染噪声检测）、内容拦截器、跨上下文一致性（iframe/Worker/OffscreenCanvas）、
   UA 专有属性、IP/时区/语言匹配（ip111 式多视点出口 IP：国内 / 海外 / Cloudflare 边缘 / Google 连通性，在线可关闭）、
-  篡改自检（37 项）、自动化检测（含 FingerprintJS BotD 同款信号）、一致性检测、行为采样
+  篡改自检（37 项）、环境属性与原型（可单独粘贴的 `env_audit.js`：描述符 / 原型链 / toString / 键集 / 跨 realm）、
+  自动化检测（含 FingerprintJS BotD 同款信号）、WAF 挑战指纹（火山引擎 WAF 同款种子探针）、一致性检测、行为采样
 - **可视化采集页面**（`test_fp.html`）：浏览器打开 → 自动采集 → 分组维度导航 → 一键复制/下载报告
 - **维度导航 + 丰富原理**：每个维度包含多段技术原理与「怎么读」要点；「指纹覆盖地图」说明 L1–L6 分层与边界
 - **案例导读**：19 个案例按 L1–L6 分组，卡片给出「机制 / 排查 / 本项目对应」，并链接到完整案例目录
@@ -46,9 +52,59 @@
 - **静态部署就绪**：`npm run build:pages` 生成自包含 `dist/`（md5 已本地化），可直接发布到
   Cloudflare Pages 等静态托管
 - **外部评测台**（`eval/`）：在浏览器外启动 / 连接多个目标（本机 Chrome、Edge、Playwright、Patchright、
-  CDP、手动导入），用同一套 31 维检测页采集，按完整性 / 稳定性 / 一致性（含多视点 IP 分流 `ip-route`）/
+  CDP、手动导入），用同一套 33 维检测页采集，按完整性 / 稳定性 / 一致性（含多视点 IP 分流 `ip-route`）/
   隐蔽性 / 隔离性 + TLS/JA3 自动对比「普通浏览器 vs 指纹浏览器」；详见 [eval/README.md](eval/README.md)
 - **自包含案例**：`cases/` 目录提供可运行的实际案例
+
+## 🛡️ 浏览器环境检测脚本 env_audit.js
+
+反爬 / WAF（火山引擎 WAF、瑞数 RiverSecurity 等）判断「浏览器环境是否真实」，看的往往不是值本身，而是属性的**来源与形态**：`navigator.webdriver` 是来自 `Navigator.prototype` 的原生 getter，还是实例上自己定义的 getter？`Function.prototype.toString` 是否仍返回 `[native code]`？`window` / `document` 的键集和 `for-in` 数量对不对？DOM 集合是不是真正的 `HTMLCollection` / `NodeList`？
+
+`env_audit.js` 把这些面一次查清：纯本地只读、无依赖，**可以脱离本页单独使用**，也是页面「环境检测脚本」标签页与「环境属性与原型」维度的数据源。
+
+| 检查类别 | 数量 | 内容 |
+|---|---|---|
+| 属性描述符 | 74 项 | navigator(22) / screen(7) / document(16) / location(6) / window(15) / history(2) / performance(2) / crypto(3) / localStorage(4)：owner（实例 / 原型）、getter / value、native、enumerable、值摘要 |
+| 函数 / getter toString | 44 个 | `Function.prototype.toString.call(fn)` 是否 `[native code]`、是否带自有 `toString` 覆盖、name / length（含 `Navigator.prototype.webdriver`、`Screen.prototype.width`、`Document.prototype.cookie` 等 getter / setter） |
+| 原型链 / `[[Class]]` | 21 个 | `Object.prototype.toString.call()` 标签、constructor、`getPrototypeOf(obj) === ctor.prototype`、`Symbol.toStringTag`、构造器链 |
+| DOM 集合 | 8 类 | `HTMLCollection` / `NodeList` / `DOMTokenList` / `MediaQueryList` / `PluginArray` / `MimeTypeArray` 等与裸数组的区别；`document.all` 五条特殊语义 |
+| 键集 / for-in | 7 个对象 | window / document / navigator / screen / location / history / performance 的 own / keys / for-in 数量与 `webdriver` / `selenium` / `cdc` / `driver` 特征键 |
+| 语义 / 跨 realm | 9 + 14 项 | eval 直接 / 间接语义、`Function("return this")() === window`、`Function.prototype.toString` 原生、iframe 的 Array / Function / Object / Date `instanceof` 与 `[[Class]]` |
+
+**三种用法**
+
+```js
+// 1) 本页：test_fp.html →「环境检测脚本」标签页 → 下载 / 复制 / 查看实时结果
+//    或「指纹采集结果」→ 对抗与行为 → 环境属性与原型（179 行逐项明细）
+// 2) 任意页面 DevTools Console：整段粘贴 env_audit.js，然后执行
+const report = await window.__fpCollectEnvAudit();
+console.log(report.summary);
+console.table(report.properties.filter(p => !p.ok));
+copy(JSON.stringify(report, null, 2));
+
+// 3) Playwright / Puppeteer
+await page.add_script_tag({ path: 'env_audit.js' });
+const report = await page.evaluate(() => window.__fpCollectEnvAudit());
+```
+
+返回值包含 `summary`（计数 + `anomalies`）、`properties`、`functions`、`prototypes`、`collections`、`keySets`、`checks`、`realm`。常见异常：实例自有属性覆盖原型（`prop-own:`）、非原生 getter / 函数（`prop-nonnative:` / `fn-nonnative:`）、函数自有 `toString` 覆盖（`fn-owntostring:`）、原型链 / `[[Class]]` 不符（`proto:`）、DOM 集合变成数组（`coll:`）、键集出现 `webdriver` 等特征键（`keys-bad:` / `keys-own:`）、eval / 跨 realm 语义不通过（`check:` / `realm:`）。
+
+> 参考：瑞数 `align_window` / `align_document`（window / document 键集与 for-in）、fakePTS 三分支 toString、DOM 集合类型与 `Symbol.toStringTag`、eval direct 语义；火山引擎 WAF 挑战脚本的 webdriver 位掩码与 `Function.prototype.toString` 检查。完整说明见 [`docs/env-audit.md`](docs/env-audit.md)，火山引擎 WAF 逆向见 [`docs/volcengine-waf-challenge.md`](docs/volcengine-waf-challenge.md)。评测台对应规则为 `env-audit`。
+
+### 🌐 站点环境检测：输入 URL
+
+页面的「**站点环境检测**」标签页把检测对象从「当前浏览器」扩展到「任意 URL」。浏览器静态页面不能跨域读取目标站点，因此由本机探针服务 `tools/site_env_probe.py`（只绑定 `127.0.0.1:8799`）用真实 Chrome 打开目标 URL，页面只负责展示结果：
+
+```bash
+# 1) 启动探针服务（同时提供静态页面，同源调用最稳）
+python tools/site_env_probe.py --serve          # 本机 Git Bash 的 python 是空壳时用 py -3.12
+# 2) 打开 http://127.0.0.1:8799/test_fp.html →「站点环境检测」→ 输入 URL → 检测该站点
+
+# 也可以用命令行直接跑
+python tools/site_env_probe.py https://example.com/page --headed --out probe_out
+```
+
+探针输出：首屏状态 / 拦截页、厂商线索（火山引擎 WAF / Tea、瑞数、加速乐、Akamai、Cloudflare、极验等）、环境检测关键词（HTML 与外部脚本分别计数并附上下文）、火山引擎 `__waf_verification_challenge` / `_waf_verification_proof` 解码（基线 12 项 + 7 个探针结果，带字段标签）、cookie 与脚本清单，以及在目标页面环境中运行的 `env_audit.js` 摘要。输出字段、识别规则与「怎么确定检查手段」的差分实验方法见 [`docs/site-env-probe.md`](docs/site-env-probe.md)。
 
 ## 📁 目录结构
 
@@ -56,6 +112,7 @@
 fingerprint/
 ├── all_fp.js                # 核心指纹采集（ES Module，浏览器 & Node 双环境）
 ├── supplemental_fp.js       # 扩展环境指纹（WebGL2/WebGPU/WebRTC/Client Hints/媒体/权限等）
+├── env_audit.js             # 独立浏览器环境检测脚本（属性描述符/原型/toString/键集/跨 realm，可粘贴到任意页面 Console）
 ├── fp_env_patch.js          # Node.js 补环境（Canvas/WebGL/Audio 原型链 + 注入通道）
 ├── fp_env_ruishu_plus.js    # 瑞数增强环境（研究示例，见免责声明）
 ├── test_fp.html             # 浏览器采集页（维度导航 + 覆盖地图 + 案例导读 + 报告导出）
@@ -68,6 +125,7 @@ fingerprint/
 ├── vendor/                  # 本地化的 blueimp-md5（在线体验不再依赖 CDN）
 ├── worker/index.js          # Workers 入口：静态资源 + /api/tls 边缘 TLS 元数据
 ├── tools/tls_ja3_capture.py # 本地 ClientHello 捕获 → JA3 / JA3 hash（纯标准库）
+├── tools/site_env_probe.py  # 站点环境检测探针：输入 URL → 状态 / WAF 线索 / 关键词 / 挑战解码 / env_audit（--serve 提供网页 API）
 ├── tools/tls_probe.py       # 触发 requests / curl_cffi 的 ClientHello
 ├── scripts/build-pages.mjs  # 静态托管构建脚本（生成 dist/）
 ├── deploy/_headers          # Cloudflare 响应头
@@ -76,6 +134,9 @@ fingerprint/
 ├── docs/og-image.png        # 1200×630 社交预览图
 ├── docs/og-card.html        # OG 卡片源文件（可重新截图）
 ├── docs/fpjs-borrow.md      # 与 FingerprintJS / BotD / ip111 的逐项对照（借鉴 / 未借鉴 / 许可）
+├── docs/volcengine-waf-challenge.md  # 火山引擎 WAF 浏览器指纹挑战逆向笔记
+├── docs/env-audit.md        # 浏览器环境检测清单（属性/原型/toString/键集，对照瑞数与火山引擎 WAF）
+├── docs/site-env-probe.md   # 站点环境检测：探针输出字段、识别规则与差分实验方法
 ├── wrangler.toml            # Workers 静态资源（npx wrangler deploy）
 └── wrangler.pages.toml      # Pages 命令行部署（可选）
 ```
@@ -124,7 +185,7 @@ const result = await fp.getFingerprint();
 ### 4. 外部评测台（`eval/`）
 
 不手写指纹浏览器，而是从外部**评测**它和普通浏览器的差异：启动本机 Chrome/Edge、Playwright、
-Patchright 等目标，或通过 CDP / 手动导出接入任意指纹浏览器，用同一套 31 维检测页采集后自动对比。
+Patchright 等目标，或通过 CDP / 手动导出接入任意指纹浏览器，用同一套 33 维检测页采集后自动对比。
 
 ```bash
 python eval/evaluate.py list                      # 目标与可用性
@@ -245,7 +306,7 @@ python eval/evaluate.py run --runs 2 --open       # 跑默认目标并打开报�
 4. **toString 伪装** — `Function.prototype.toString` 劫持，返回 `[native code]`
 5. **验证** — 浏览器 vs Node 逐项对比（`test_fp_node.js`）
 
-## 🧩 扩展指纹覆盖（31 个维度）
+## 🧩 扩展指纹覆盖（33 个维度）
 
 页面采集结果按三组展示；**扩展项不进入 core visitorId**，避免破坏浏览器 ↔ Node 的一致性。
 
@@ -264,7 +325,9 @@ python eval/evaluate.py run --runs 2 --open       # 跑默认目标并打开报�
 | 对抗与行为 | 内容拦截器 | 17 个广告诱饵元素的 `offsetParent` 探测与拦截比例；只说明有内容过滤，不是自动化信号 |
 | 对抗与行为 | 跨上下文一致性 | 同源 iframe、Worker、OffscreenCanvas 与主世界逐项比对 UA / platform / 语言 / 时区 / Canvas / WebGL 等 20+ 项，抓「只补了主世界」的 JS 注入；引擎级 C++ 补丁应一致 |
 | 对抗与行为 | 篡改自检 | 37 个 probe：核心原生函数、Canvas/WebGL/Audio 方法、Navigator/Screen getter、Intl 与原型结构经 `Function.prototype.toString` 是否仍返回 `[native code]`；`navigator.plugins` 的 [[Class]]、`document.all`、原型链与 `navigator` 自有键/原型键对比 |
+| 对抗与行为 | 环境属性与原型 | `env_audit.js`：74 项关键属性描述符（实例/原型、getter/值、native、enumerable）、44 个函数/getter 的 `[native code]` 与自有 `toString` 覆盖检查、21 个宿主对象原型链与 `Symbol.toStringTag`、8 类 DOM 集合类型、window/document/navigator 键集与 for-in 数量、iframe 跨 realm 与 eval 直接/间接语义、`document.all` 特殊语义；可单独粘贴到任意页面 Console |
 | 对抗与行为 | 反指纹检测 / 自动化检测 / 一致性检测 | Farbling、WebGL 拦截、UA 精简；webdriver、CDP 标记、Headless UA，并借鉴 FingerprintJS BotD 增加 document/documentElement 注入属性、window.process（Electron）、window.external（Sequentum）、eval 长度、Function.prototype.bind、plugins/MIME 原型、通知权限不一致、rtt=0、0×0 窗口、WebGL Mesa OffScreen 并给出 `botKinds`；UA vs CH/平台/时区/多视点出口 IP 交叉校验 |
+| 对抗与行为 | WAF 挑战指纹 | 复刻火山引擎 WAF 的 `__waf_verification_challenge`：浏览器基线数组（UA/UA-CH 哈希、webdriver 位掩码、硬件、屏幕等）+ 7 个随机种子探针（CSS 网格布局、Canvas 回读、iframe 跨上下文 Number、Blob Worker 往返、WebGL readPixels、事件循环时序、结构检查）；纯本地计算，不写 cookie、不发请求 |
 | 对抗与行为 | 行为采样 | 指针轨迹长度、平均/峰值速度、点击、按键、触摸、滚动（仅本地统计） |
 
 **插件 / 扩展维度的缺陷**：网页只能拿到 `navigator.plugins` / `mimeTypes`，它暴露的是浏览器内置的
@@ -305,7 +368,9 @@ Canvas）、诱饵元素探测内容拦截器、`screen.availTop/Left` 边框、
 **没有照搬**它的闭源能力（如 tamper 检测、指纹置信度），本项目的「篡改自检」是自己实现的，
 只做黄色提示、不参与异常判定。
 
-逐项对照见 [`docs/fpjs-borrow.md`](docs/fpjs-borrow.md)。
+逐项对照见 [`docs/fpjs-borrow.md`](docs/fpjs-borrow.md)（含同门 BotD 的自动化信号与 ip111.cn 式多视点 IP）；
+火山引擎 WAF 浏览器指纹挑战的现场逆向笔记见 [`docs/volcengine-waf-challenge.md`](docs/volcengine-waf-challenge.md)；
+浏览器环境检测清单（属性、原型、toString、键集，对照瑞数与火山引擎 WAF）见 [`docs/env-audit.md`](docs/env-audit.md)。
 
 ### 边界（不是“遗漏”，是采集位置不同）
 

@@ -1,6 +1,6 @@
 # 外部指纹评测台（`eval/`）
 
-评测台在**浏览器外面**启动或连接多个浏览器，加载仓库里现成的 31 维检测页 `test_fp.html`，
+评测台在**浏览器外面**启动或连接多个浏览器，加载仓库里现成的 33 维检测页 `test_fp.html`，
 采集 `window._lastReport`，再用一套固定规则做自动分析，输出「普通浏览器 vs 指纹浏览器」的对比报告。
 
 - 不改探测逻辑、不注入伪装、不伪造任何指纹值（只读采集）。
@@ -206,7 +206,7 @@ Client Hints、屏幕、语音语言、插件指纹。**不同 profile 的 visit
 
 | 轴 | 含义 | 计算 |
 |---|---|---|
-| 完整度 | supplemental 21 个采集器有没有正常返回 | `available` 项数 / 21 × 100 |
+| 完整度 | supplemental 23 个采集器有没有正常返回 | `available` 项数 / 23 × 100 |
 | 稳定性 | 同一目标多轮运行是否一致 | curated 字段逐项比对（visitorId 必须一致）；排除 WebRTC 候选、电池、权限、媒体设备、语音列表（异步加载）等瞬态值；只有 1 轮时为 — |
 | 一致性 | 跨信号规则得分 | `100 × (pass + 0.5×warn) / (pass + warn + fail)`，不适用不计 |
 | 隐蔽性 | 自动化 / 篡改 / 噪声扣分 | 100 起扣：automation 强信号每条 −25（封顶 75）、弱信号每条 −8（封顶 24）、原函数被改写每个 −10（封顶 30）、结构异常每个 −15（封顶 30）、Canvas farbling −10、WebGL debug 信息被拦截 −10 |
@@ -227,6 +227,8 @@ CH `mobile=true` 但 `maxTouchPoints=0`；`navigator.webdriver=true`、CDC/注�
 automation 弱信号（缺 `window.chrome`、插件数为 0、空 languages、软件渲染）；
 UA 专有属性的弱差异（如 Chromium 缺 `window.chrome`、`productSub` 异常）；IP 时区 / 语言与浏览器不一致（代理或双语用户也会触发）；
 出口 IP 多视点不一致（`ip-route`：国内 / 海外 / Cloudflare 边缘看到不同 IP，说明分流或代理规则）；
+WAF 挑战探针与种子推导值不一致或部分探针不支持/超时（`waf-probes`：本地复刻火山引擎 WAF 的 7 个种子探针）；
+环境属性审计发现非原生 getter/函数、实例自有覆盖、原型链/DOM 集合类型不符或键集含自动化特征名（`env-audit`）；
 窗口几何不合理；字体为空 / 与 OS 特征字体不符；语音列表为空；WebRTC 出现公网 IP；核心数 / 内存不合理；
 旧报告缺 `env`。
 

@@ -28,7 +28,7 @@ SUPPLEMENTAL_KEYS = (
     "clientHints", "webgl2", "webgpu", "webrtc", "mediaDevices", "speech",
     "permissionsStorage", "batterySensors", "codecsDrm", "cssDom", "jsEngine",
     "automation", "plugins", "fontsExpanded", "canvasExtra", "envDetails",
-    "contentBlockers", "tamper", "crossRealm", "uaTraits", "ipLocale",
+    "contentBlockers", "tamper", "crossRealm", "uaTraits", "ipLocale", "wafChallenge", "envAudit",
 )
 
 UA_CHROME = re.compile(r"Chrome/(\d+)")
@@ -184,6 +184,8 @@ def normalize_report(report):
         "crossRealm": supp.get("crossRealm") or {},
         "uaTraits": supp.get("uaTraits") or {},
         "ipLocale": supp.get("ipLocale") or {},
+        "wafChallenge": supp.get("wafChallenge") or {},
+        "envAudit": supp.get("envAudit") or {},
         "supplemental": supp,
     }
 
@@ -872,6 +874,48 @@ def run_rules(sig):
         findings.append(_finding("ip-language", "na", "consistency", "IP 国家 vs 浏览器语言", "IP 归属地不可用: " + reason))
         findings.append(_finding("ip-route", "na", "consistency", "出口 IP 多视点一致性", "IP 归属地不可用: " + reason))
 
+    # 24c. Volcengine WAF-style seeded probes (local replication)
+    waf = sig["wafChallenge"] or {}
+    if waf.get("available"):
+        probes = _as_list(waf.get("probes"))
+        bad = [p for p in probes if isinstance(p, dict) and p.get("ok") is False]
+        unsup = [p for p in probes if isinstance(p, dict) and p.get("ok") is None]
+        flags = (waf.get("baseFields") or {}).get("flags")
+        bits_text = ("webdriver 位掩码 %s" % flags) if flags is not None else "位掩码不可用"
+        if bad:
+            findings.append(_finding("waf-probes", "warn", "stealth", "WAF 挑战探针",
+                                     "探针结果与种子推导值不一致: " + "; ".join(
+                                         "%s=%s(预期 %s)" % (p.get("id"), p.get("result"), p.get("expected")) for p in bad[:6])
+                                     + "；" + bits_text))
+        elif unsup:
+            findings.append(_finding("waf-probes", "warn", "stealth", "WAF 挑战探针",
+                                     "部分探针不支持/超时: %s；%s" % (
+                                         ", ".join(str(p.get("id")) for p in unsup[:6]), bits_text)))
+        else:
+            findings.append(_finding("waf-probes", "pass", "stealth", "WAF 挑战探针",
+                                     "%d 项探针与种子推导值一致；%s" % (len(probes), bits_text)))
+    else:
+        findings.append(_finding("waf-probes", "na", "stealth", "WAF 挑战探针", waf.get("reason") or "未采集"))
+
+    # 24d. Browser environment audit (env_audit.js): descriptors / prototypes / toString / key sets / realm
+    audit = sig["envAudit"] or {}
+    if audit.get("available"):
+        summary = audit.get("summary") if isinstance(audit.get("summary"), dict) else {}
+        anomalies = _as_list(summary.get("anomalies"))
+        detail_counts = "%s 属性 / %s 函数 / %s 原型 / %s 集合" % (
+            summary.get("propertyCount", "—"), summary.get("functionCount", "—"),
+            summary.get("prototypeCount", "—"), summary.get("collectionCount", "—"))
+        if anomalies:
+            findings.append(_finding("env-audit", "warn", "stealth", "环境属性与原型",
+                                     "%d 项异常（%s）: %s" % (
+                                         len(anomalies), detail_counts,
+                                         "; ".join(str(a.get("title")) for a in anomalies[:6]))))
+        else:
+            findings.append(_finding("env-audit", "pass", "stealth", "环境属性与原型",
+                                     "%s 全部符合原生形态" % detail_counts))
+    else:
+        findings.append(_finding("env-audit", "na", "stealth", "环境属性与原型", audit.get("reason") or "未采集"))
+
     # 25. WebGL / Audio repeat-render farbling
     extra = sig["canvasExtra"] or {}
     gl_rep = extra.get("webgl") if isinstance(extra.get("webgl"), dict) else {}
@@ -1196,6 +1240,9 @@ def _signals_summary(sig, primary_run):
     fonts_expanded = sig["fontsExpanded"] or {}
     gl = sig["webgl"] or {}
     ip_loc = sig["ipLocale"] or {}
+    waf = sig["wafChallenge"] or {}
+    audit = sig["envAudit"] or {}
+    audit_summary = audit.get("summary") if isinstance(audit.get("summary"), dict) else {}
     report = primary_run.get("report") or {}
     return {
         "visitorId": sig["visitorId"],
@@ -1242,6 +1289,12 @@ def _signals_summary(sig, primary_run):
         "ipSplitRoute": (ip_loc.get("route") or {}).get("splitRoute") if ip_loc.get("available") else None,
         "googleReachable": _vantage_field(ip_loc, "google", "reachable"),
         "baiduReachable": _vantage_field(ip_loc, "baidu", "reachable"),
+        "wafFlags": (waf.get("baseFields") or {}).get("flags") if waf.get("available") else None,
+        "wafProbeMismatches": waf.get("mismatchCount") if waf.get("available") else None,
+        "wafProbeUnsupported": waf.get("unsupportedCount") if waf.get("available") else None,
+        "envAuditAnomalies": audit_summary.get("anomalyCount") if audit.get("available") else None,
+        "envAuditProperties": audit_summary.get("propertyCount") if audit.get("available") else None,
+        "envAuditFunctions": audit_summary.get("functionCount") if audit.get("available") else None,
         "webglRepeatStable": ((sig["canvasExtra"] or {}).get("webgl") or {}).get("stable"),
         "audioRepeatStable": ((sig["canvasExtra"] or {}).get("audio") or {}).get("stable"),
         "farbling": sig["farbling"],

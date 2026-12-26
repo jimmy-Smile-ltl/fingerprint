@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>浏览器指纹实验室 — Canvas · WebGL · JA3 · Node.js 补环境</title>
-<meta name="description" content="本地运行的浏览器指纹检测与 Node.js 补环境工具：覆盖 Canvas、WebGL/WebGPU、Audio、字体、Client Hints、WebRTC、插件/MIME、JA3/TLS 等 31 个维度，附 19 个反爬实战案例。">
+<meta name="description" content="本地运行的浏览器指纹检测与 Node.js 补环境工具：覆盖 Canvas、WebGL/WebGPU、Audio、字体、Client Hints、WebRTC、插件/MIME、JA3/TLS、WAF 挑战指纹、环境属性与原型（独立脚本 env_audit.js）等 33 个维度，附 19 个反爬实战案例。">
 <meta name="keywords" content="浏览器指纹, Canvas 指纹, WebGL 指纹, Audio 指纹, 字体指纹, JA3, TLS 指纹, 反爬, Node.js 补环境, 瑞数, Akamai, Cloudflare, h5st, a_bogus, Browser Fingerprinting">
 <meta name="author" content="JimmySmile">
 <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
@@ -17,18 +17,18 @@
 <meta property="og:site_name" content="浏览器指纹实验室">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:url" content="https://fingerprint.jimmysmileltl.workers.dev/">
-<meta property="og:title" content="浏览器指纹实验室 — 31 个维度与 Node.js 补环境">
-<meta property="og:description" content="本地检测 Canvas、WebGL/WebGPU、Audio、字体、WebRTC、插件/MIME、JA3/TLS 等 31 个浏览器指纹维度，并提供可复现的 Node.js 补环境与 19 个反爬案例。">
+<meta property="og:title" content="浏览器指纹实验室 — 33 个维度与 Node.js 补环境">
+<meta property="og:description" content="本地检测 Canvas、WebGL/WebGPU、Audio、字体、WebRTC、插件/MIME、JA3/TLS 等 33 个浏览器指纹维度，附独立环境检测脚本 env_audit.js、可复现的 Node.js 补环境与 19 个反爬案例。">
 <meta property="og:image" content="https://fingerprint.jimmysmileltl.workers.dev/og-image.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="浏览器指纹实验室：31 个浏览器指纹维度与 Node.js 补环境">
+<meta property="og:image:alt" content="浏览器指纹实验室：33 个浏览器指纹维度与 Node.js 补环境">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="浏览器指纹实验室 — 31 个维度与 Node.js 补环境">
-<meta name="twitter:description" content="本地检测 31 个浏览器指纹维度，附 Node.js 补环境、TLS/JA3 工具与 19 个反爬案例。">
+<meta name="twitter:title" content="浏览器指纹实验室 — 33 个维度与 Node.js 补环境">
+<meta name="twitter:description" content="本地检测 33 个浏览器指纹维度，附独立环境检测脚本 env_audit.js、Node.js 补环境、TLS/JA3 工具与 19 个反爬案例。">
 <meta name="twitter:image" content="https://fingerprint.jimmysmileltl.workers.dev/og-image.png">
-<meta name="twitter:image:alt" content="浏览器指纹实验室：31 个浏览器指纹维度与 Node.js 补环境">
+<meta name="twitter:image:alt" content="浏览器指纹实验室：33 个浏览器指纹维度与 Node.js 补环境">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -36,7 +36,7 @@
   "name": "浏览器指纹实验室",
   "alternateName": "Browser Fingerprint Lab",
   "url": "https://fingerprint.jimmysmileltl.workers.dev/",
-  "description": "本地运行的浏览器指纹检测与 Node.js 补环境工具，覆盖 Canvas、WebGL/WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、自动化检测等 31 个维度。",
+  "description": "本地运行的浏览器指纹检测与 Node.js 补环境工具，覆盖 Canvas、WebGL/WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、环境属性与原型（独立脚本 env_audit.js）、自动化检测、WAF 挑战指纹等 33 个维度。",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "Any",
   "browserRequirements": "Requires JavaScript; supports modern Chrome, Edge, Firefox and Safari.",
@@ -94,6 +94,22 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "可以。通过 fp_env_patch.js 补全浏览器环境，再把真实浏览器报告注入 Node.js，即可重算出相同的 visitorId；仓库的 parity demo 会逐项验证。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "环境检测脚本 env_audit.js 是什么，能单独使用吗？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "env_audit.js 是本项目的独立浏览器环境检测脚本：只读检查 74 项属性描述符（实例/原型、getter/值、是否原生）、44 个函数与 getter 的 [native code] 与自有 toString 覆盖、21 个宿主对象的原型链与 [[Class]]、8 类 DOM 集合、window/document/navigator 键集与 for-in 数量、eval 语义和 iframe 跨 realm 语义。可以整段粘贴到任意页面的 DevTools Console 后执行 await window.__fpCollectEnvAudit()，也可以用 Playwright add_script_tag 注入；本页的「环境属性与原型」维度展示的就是它的结果。"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "站点环境检测（输入 URL）怎么用？",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "需要先在本机仓库根目录启动探针服务：python tools/site_env_probe.py --serve（只监听 127.0.0.1:8799），然后打开 http://127.0.0.1:8799/test_fp.html，切到「站点环境检测」标签页，输入 URL 后点击「检测该站点」。探针会用真实浏览器访问目标站点，返回状态码/拦截页、WAF 厂商线索、环境检测关键词、火山引擎 WAF 挑战与证明解码、cookie/脚本清单，以及在该页面运行的 env_audit.js 摘要。静态托管页没有后端，需要本机探针服务配合。"
       }
     }
   ]
@@ -643,6 +659,60 @@
   }
   .env-code code { font-family: inherit; }
 
+  /* ===== Env audit script tab (env_audit.js) ===== */
+  .ea-live {
+    margin: 16px 0 10px; padding: 16px 18px; border: 1px solid var(--rule-2);
+    background: var(--paper-2);
+  }
+  .ea-stats { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+  .ea-stat { border-left: 2px solid var(--accent); padding-left: 10px; }
+  .ea-stat b { display: block; font-family: var(--mono); font-size: 20px; color: var(--ink); line-height: 1.1; }
+  .ea-stat span { font-size: 11.5px; color: var(--ink-3); }
+  .ea-ok { font-size: 13px; color: var(--ok); margin: 6px 0 0; line-height: 1.7; }
+  .ea-anomalies { margin: 6px 0 0; padding-left: 1.2em; font-size: 13px; color: var(--warn); line-height: 1.7; }
+  .ea-anomalies b { color: var(--ink); }
+  .ea-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 22px; }
+  .ea-msg { font-size: 12px; color: var(--ink-3); line-height: 1.6; }
+  .ea-live .ea-msg { margin: 0 0 4px; }
+  @media (max-width: 760px) {
+    .ea-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  /* ===== Site probe (URL environment check) ===== */
+  .sp-box { margin: 14px 0 18px; padding: 16px 18px; border: 1px solid var(--rule-2); background: var(--paper-2); }
+  .sp-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sp-input {
+    flex: 1 1 320px; min-width: 0; padding: 10px 12px; border: 1px solid var(--rule-2);
+    background: #fff; font-family: var(--mono); font-size: 13px; color: var(--ink); border-radius: 2px;
+  }
+  .sp-input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .sp-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); white-space: nowrap; }
+  .sp-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+  .sp-pill { font-family: var(--mono); font-size: 11.5px; padding: 3px 8px; border: 1px solid var(--rule-2); color: var(--ink-3); background: var(--paper); }
+  .sp-pill.ok { color: var(--ok); border-color: var(--ok); }
+  .sp-pill.bad { color: var(--bad); border-color: var(--bad); }
+  .sp-help { margin-top: 10px; font-size: 12px; line-height: 1.7; color: var(--ink-3); }
+  .sp-help code { font-family: var(--mono); font-size: 11.5px; background: var(--accent-soft); color: var(--accent-ink); padding: 1px 4px; }
+  .sp-result { margin-top: 16px; }
+  .sp-cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 12px 0; }
+  .sp-card { border-left: 2px solid var(--accent); padding-left: 10px; min-width: 0; }
+  .sp-card b { display: block; font-family: var(--mono); font-size: 17px; color: var(--ink); line-height: 1.2; overflow-wrap: anywhere; }
+  .sp-card span { font-size: 11px; color: var(--ink-3); }
+  .sp-section { margin-top: 20px; }
+  .sp-section h4 { font-size: 14px; font-weight: 700; margin: 0 0 8px; color: var(--ink); }
+  .sp-badge { display: inline-block; margin: 0 6px 6px 0; padding: 3px 9px; font-size: 12px; font-weight: 600; border: 1px solid var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
+  .sp-badge.bad { border-color: var(--bad); color: var(--bad); background: rgba(166,43,31,.06); }
+  .sp-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .sp-table th { text-align: left; font-size: 11px; color: var(--ink-3); border-bottom: 1px solid var(--ink); padding: 6px 10px 6px 0; white-space: nowrap; }
+  .sp-table td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); vertical-align: top; line-height: 1.6; color: var(--ink-2); overflow-wrap: anywhere; }
+  .sp-table code { font-family: var(--mono); font-size: 11.5px; }
+  .sp-mono { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+  .sp-note { font-size: 12.5px; line-height: 1.75; color: var(--ink-2); background: rgba(138,90,0,.07); border-left: 3px solid var(--warn); padding: 9px 12px; margin: 8px 0; overflow-wrap: anywhere; }
+  .sp-note.bad { border-left-color: var(--bad); background: rgba(166,43,31,.06); }
+  .sp-code { background: var(--ink); color: #e9ebdf; padding: 12px 14px; overflow: auto; border-radius: 2px; font-family: var(--mono); font-size: 11.5px; line-height: 1.6; max-height: 260px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; align-items: center; }
+  @media (max-width: 760px) { .sp-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
   /* ===== SEO / about + FAQ ===== */
   .about-site {
     margin-top: 48px; padding-top: 22px; border-top: 1.5px solid var(--ink);
@@ -773,7 +843,7 @@
     <div class="masthead-main">
       <div>
         <h1>浏览器指纹实验室</h1>
-        <p class="lede">一次采集，覆盖核心六维，以及 WebGL2/WebGPU、WebRTC、Client Hints、插件与扩展、媒体与权限、编解码、屏幕与品牌、内容拦截器、跨上下文一致性、UA 专有属性、IP/时区/语言匹配、电池校验、篡改自检、自动化检测、一致性检测和行为采样等 31 个维度。除多视点 IP 检测（?ip=0 可关闭）外，指纹计算全部在本地完成。</p>
+        <p class="lede">一次采集，覆盖核心六维，以及 WebGL2/WebGPU、WebRTC、Client Hints、插件与扩展、媒体与权限、编解码、屏幕与品牌、内容拦截器、跨上下文一致性、UA 专有属性、IP/时区/语言匹配、电池校验、篡改自检、环境属性与原型、自动化检测、WAF 挑战指纹、一致性检测和行为采样等 33 个维度。除多视点 IP 检测（?ip=0 可关闭）外，指纹计算全部在本地完成。</p>
       </div>
       <div class="stamp">本地计算为主<br>IP 查询可关闭</div>
     </div>
@@ -798,6 +868,8 @@
   <!-- ====== 标签页切换 ====== -->
   <div class="tabs" role="tablist" aria-label="页面视图">
     <button class="active" role="tab" aria-selected="true" aria-controls="tab-collect-content" onclick="switchTab('collect')" id="tab-collect">指纹采集结果</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-envaudit-content" onclick="switchTab('envaudit')" id="tab-envaudit">环境检测脚本</button>
+    <button role="tab" aria-selected="false" aria-controls="tab-siteprobe-content" onclick="switchTab('siteprobe')" id="tab-siteprobe">站点环境检测</button>
     <button role="tab" aria-selected="false" aria-controls="tab-coverage-content" onclick="switchTab('coverage')" id="tab-coverage">指纹覆盖地图</button>
     <button role="tab" aria-selected="false" aria-controls="tab-tls-content" onclick="switchTab('tls')" id="tab-tls">TLS / JA3</button>
     <button role="tab" aria-selected="false" aria-controls="tab-cases-content" onclick="switchTab('cases')" id="tab-cases">案例导读</button>
@@ -853,6 +925,153 @@
           <p>点击「采集全部指纹」，这里会按维度显示读数与原理。</p>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- ====== Tab: 环境检测脚本 env_audit.js ====== -->
+  <div id="tab-envaudit-content" style="display:none">
+    <div class="guide-layout">
+      <aside class="guide-aside">
+        <p class="guide-aside-title">环境检测脚本</p>
+        <nav aria-label="环境检测脚本目录">
+          <a href="#ea-live-anchor">本次采集结果</a>
+          <a href="#ea-what">检查了什么</a>
+          <a href="#ea-use">如何使用</a>
+          <a href="#ea-read">异常怎么读</a>
+          <a href="#ea-ref">与瑞数 / 火山引擎 WAF 对照</a>
+        </nav>
+        <button type="button" class="guide-back" onclick="switchTab('collect')">返回采集结果</button>
+      </aside>
+      <div class="guide">
+        <h2 id="ea-live-anchor">浏览器环境检测脚本 <code>env_audit.js</code></h2>
+        <p><b><code>env_audit.js</code> 是本项目的独立环境检测脚本</b>：只读地检查反爬 / WAF（火山引擎 WAF、瑞数 RiverSecurity 等）在浏览器里会看到的属性来源、形态与结构——属性来自原型还是实例、getter 是否原生、<code>Function.prototype.toString</code> 是否仍返回 <code>[native code]</code>、宿主对象原型链与 <code>[[Class]]</code>、DOM 集合类型、键集与 <code>for-in</code> 数量、iframe 跨 realm 与 <code>eval</code> 语义。</p>
+        <p>页面的「环境属性与原型」维度就是它的结果；它也可以<b>单独使用</b>：把仓库根目录的 <code>env_audit.js</code> 整段粘贴到任意页面的 DevTools Console，或通过 Playwright <code>add_script_tag</code> 注入。</p>
+
+        <div class="ea-live" id="ea-live" aria-live="polite">
+          <p class="ea-msg">点击「采集全部指纹」后，这里会显示本次采集的环境审计摘要。</p>
+        </div>
+
+        <div class="ea-actions">
+          <button class="btn primary" onclick="downloadEnvAuditScript()">下载 env_audit.js</button>
+          <button class="btn" onclick="copyEnvAuditFile()">复制文件内容</button>
+          <button class="btn" onclick="copyEnvAuditSnippet()">复制 Console 用法</button>
+          <button class="btn" onclick="openEnvAuditDim()">查看明细维度</button>
+          <button class="btn" onclick="copyEnvAuditJson()">复制本次 JSON</button>
+          <span class="ea-msg" id="ea-msg" role="status"></span>
+        </div>
+
+        <h3 id="ea-what">这个脚本检查什么</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>类别</th><th>数量</th><th>检查内容</th></tr></thead>
+          <tbody>
+            <tr><td>属性描述符</td><td>74 项</td><td>沿原型链找描述符：来自实例还是 <code>&lt;Ctor&gt;.prototype</code>、<code>getter</code> / <code>getter+setter</code> / <code>value</code>、是否原生、<code>enumerable</code> / <code>configurable</code> / <code>writable</code>、值摘要。覆盖 navigator（22）、screen（7）、document（16）、location（6）、window（15）、history（2）、performance（2）、crypto（3）、localStorage（4）。</td></tr>
+            <tr><td>函数 / getter</td><td>44 个</td><td><code>Function.prototype.toString.call(fn)</code> 是否仍为 <code>[native code]</code>、函数是否带自有 <code>toString</code> 覆盖、name / length；覆盖语言内核、fetch、XHR、Canvas / WebGL / Audio、Storage、<code>Navigator.prototype.webdriver</code> 等 getter/setter。</td></tr>
+            <tr><td>原型链 / <code>[[Class]]</code></td><td>21 个</td><td><code>Object.prototype.toString.call()</code> 标签、<code>constructor.name</code>、<code>Object.getPrototypeOf(obj) === ctor.prototype</code>、构造器链、原型上的 <code>Symbol.toStringTag</code>。</td></tr>
+            <tr><td>DOM 集合类型</td><td>8 类</td><td><code>HTMLCollection</code> / <code>NodeList</code> / <code>DOMTokenList</code> / <code>MediaQueryList</code> / <code>PluginArray</code> / <code>MimeTypeArray</code> 的原型、<code>instanceof</code>、是否被替换成裸 <code>Array</code>；另查 <code>document.all</code> 的五条特殊语义。</td></tr>
+            <tr><td>键集与 for-in</td><td>7 个对象</td><td>window / document / navigator / screen / location / history / performance 的 own / keys / for-in 数量与含 <code>webdriver</code>、<code>selenium</code>、<code>cdc</code>、<code>driver</code> 的自有键；navigator 等出现自有属性会标黄。</td></tr>
+            <tr><td>语义检查</td><td>9 项</td><td>直接 eval 的 this 语义、间接 <code>(0, eval)</code>、<code>Function("return this")() === window</code>、eval 原生与长度、<code>Function.prototype.toString</code> 原生、<code>document.all</code>、plugins / mimeTypes <code>instanceof</code>。</td></tr>
+            <tr><td>跨 realm</td><td>14 项</td><td>iframe 数组 <code>Array.isArray=true</code> 但 <code>instanceof 主世界 Array=false</code>、<code>[[Class]]</code> 仍为 <code>[object Array]</code>；iframe Function / Object / Date 的 <code>instanceof</code> 语义；构造器不同、navigator 不同但 UA 相同。</td></tr>
+          </tbody>
+        </table></div>
+
+        <h3 id="ea-use">如何使用</h3>
+        <h4>A. 在本页直接看</h4>
+        <p>点击「采集全部指纹」后切到「指纹采集结果」→ 对抗与行为 → <b>环境属性与原型</b>，可以看到 179 行逐项明细（属性 / 函数 / 原型 / 集合 / 键集 / 语义 / 跨 realm）与异常列表；报告 JSON 的 <code>supplemental.envAudit</code> 包含完整数据。</p>
+        <h4>B. 任意页面 DevTools Console</h4>
+        <p>把 <code>env_audit.js</code> 整段粘贴到 Console，然后执行：</p>
+        <pre><code>const report = await window.__fpCollectEnvAudit();
+console.log(report.summary);
+console.table(report.properties.filter(p =&gt; !p.ok));
+copy(JSON.stringify(report, null, 2));</code></pre>
+        <h4>C. Playwright / Puppeteer</h4>
+        <pre><code>await page.add_script_tag({ path: 'env_audit.js' });
+const report = await page.evaluate(() =&gt; window.__fpCollectEnvAudit());</code></pre>
+
+        <h3 id="ea-read">异常怎么读</h3>
+        <p>每条异常为 <code>{id, level, title, detail}</code>，会汇总到 <code>summary.anomalies</code> 与评测台的 <code>env-audit</code> 规则（warn）。常见类型：</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>id 前缀</th><th>含义</th><th>典型原因</th></tr></thead>
+          <tbody>
+            <tr><td><code>prop-own:</code></td><td>实例自有属性覆盖了原型 getter</td><td>补丁 / 隐私扩展用 <code>defineProperty</code> 改 <code>navigator.*</code>、<code>screen.*</code></td></tr>
+            <tr><td><code>prop-owner:</code> / <code>prop-nonnative:</code></td><td>属性来源原型不对 / getter 不是原生</td><td>JS 代理、手写环境</td></tr>
+            <tr><td><code>fn-nonnative:</code> / <code>fn-owntostring:</code></td><td>函数或 getter 的 toString 不是 <code>[native code]</code> / 带自有 toString</td><td>补环境、hook、调试工具</td></tr>
+            <tr><td><code>proto:</code></td><td><code>[[Class]]</code> / constructor / 原型链不符</td><td>伪造对象、跨 realm 混用</td></tr>
+            <tr><td><code>coll:</code></td><td>DOM 集合类型不符或变成数组</td><td>简化 DOM 实现（jsdom / 手写 env）</td></tr>
+            <tr><td><code>keys-bad:</code> / <code>keys-own:</code></td><td>键集出现特征名 / 出现自有键</td><td>注入了 <code>webdriver</code> 等属性</td></tr>
+            <tr><td><code>check:</code> / <code>realm:</code></td><td>eval 语义、<code>document.all</code>、跨 realm 语义不通过</td><td>沙箱 / 补环境差异</td></tr>
+          </tbody>
+        </table></div>
+        <p class="env-note">与「篡改自检」相同的边界：被改写不一定等于自动化——隐私扩展、企业代理、调试工具和部分安全软件也会修改这些；先把它当作自查清单，不要直接判定恶意。Chrome 没有 <code>oscpu</code> / <code>buildID</code>、Firefox 没有 <code>userAgentData</code> / <code>deviceMemory</code> 属于正常差异，记录在 <code>missingProperties</code> 中不算异常。</p>
+
+        <h3 id="ea-ref">与瑞数 / 火山引擎 WAF 对照</h3>
+        <div class="table-wrap"><table>
+          <thead><tr><th>反爬 / WAF 检查</th><th><code>env_audit.js</code> 对应项</th></tr></thead>
+          <tbody>
+            <tr><td>火山引擎 WAF：webdriver 位掩码（是否自有属性、getter 是否存在、是否原生）</td><td><code>properties</code> 的 <code>navigator.webdriver</code> owner / own / kind / native + <code>keys-own</code></td></tr>
+            <tr><td>瑞数：window / document 键集与 for-in 轮次（align_window / align_document）</td><td><code>keySets</code> 的 own / keys / for-in 数量与异常特征键</td></tr>
+            <tr><td>瑞数：fakePTS 三分支 toString（<code>Function.prototype.toString.call(fn)</code> 读源码）</td><td>44 个函数 / getter 的 <code>native</code> 与 <code>ownToString</code></td></tr>
+            <tr><td>瑞数：DOM 集合类型、<code>Symbol.toStringTag</code>、<code>matchMedia</code> 形态</td><td><code>prototypes</code> 21 项 + <code>collections</code> 8 项</td></tr>
+            <tr><td>瑞数：eval direct 语义 / 函数 realm</td><td><code>checks</code> 的 eval 语义 + <code>realm</code> 14 项 iframe 跨 realm</td></tr>
+          </tbody>
+        </table></div>
+        <p>完整清单与判定规则见 <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/docs/env-audit.md" target="_blank" rel="noopener">docs/env-audit.md</a>；火山引擎 WAF 挑战脚本的逆向见 <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/docs/volcengine-waf-challenge.md" target="_blank" rel="noopener">docs/volcengine-waf-challenge.md</a>。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== Tab: 站点环境检测（输入 URL → 本机探针服务） ====== -->
+  <div id="tab-siteprobe-content" style="display:none">
+    <div class="guide-layout">
+      <aside class="guide-aside">
+        <p class="guide-aside-title">站点环境检测</p>
+        <nav aria-label="站点环境检测目录">
+          <a href="#sp-input-anchor">输入 URL</a>
+          <a href="#sp-result-anchor">检测结果</a>
+          <a href="#sp-how">它会告诉你什么</a>
+          <a href="#sp-flow">怎么确定检查手段</a>
+        </nav>
+        <button type="button" class="guide-back" onclick="switchTab('collect')">返回采集结果</button>
+      </aside>
+      <div class="guide">
+        <h2 id="sp-input-anchor">站点环境检测（输入 URL）</h2>
+        <p>输入一个站点 URL，由本机探针服务（<code>tools/site_env_probe.py --serve</code>）用真实浏览器打开：记录首屏状态、响应头、cookie、脚本与内联挑战，扫描环境检测关键词并识别常见 WAF 厂商，同时在该页面里运行 <code>env_audit.js</code> 获取你的浏览器暴露面基线。URL 由本机 Python 进程访问，页面本身不会跨域读取目标站点。</p>
+
+        <div class="sp-box">
+          <div class="sp-row">
+            <input id="sp-url" class="sp-input" type="url" placeholder="https://example.com/page" autocomplete="off" spellcheck="false" aria-label="目标站点 URL">
+            <label class="sp-check"><input type="checkbox" id="sp-headed"> 显示浏览器窗口</label>
+            <button class="btn primary" id="sp-run" onclick="runSiteProbe()">检测该站点</button>
+          </div>
+          <div class="sp-status">
+            <span id="sp-service" class="sp-pill">探针服务：检测中…</span>
+            <span id="sp-msg" class="ea-msg" role="status"></span>
+          </div>
+          <p class="sp-help">探针服务只监听 <code>127.0.0.1:8799</code>，不对外网开放。请在仓库根目录启动：<code>python tools/site_env_probe.py --serve</code>（本机 Git Bash 的 <code>python</code> 是空壳时用 <code>py -3.12 tools/site_env_probe.py --serve</code> 或 Python312 完整路径），然后通过 <code>http://127.0.0.1:8799/test_fp.html</code> 打开本页（同源调用最稳；静态托管页也可用 <code>?probe=http://127.0.0.1:8799</code> 指定探针地址，但可能被浏览器的私有网络策略拦截）。</p>
+        </div>
+
+        <div id="sp-result-anchor"></div>
+        <div id="sp-result" class="sp-result"><p class="ea-msg">还没有检测结果：在上方输入 URL，点击「检测该站点」。</p></div>
+
+        <h3 id="sp-how">它会告诉你什么</h3>
+        <ul>
+          <li><b>首屏状态</b>：HTTP 状态码、Server、标题、最终 URL、是否拦截页（403 / 412 等）与页面提示文本；</li>
+          <li><b>厂商 / 产品线索</b>：火山引擎 WAF、火山引擎 Tea/DataFinder、瑞数、加速乐、Akamai、Cloudflare、极验、顶象、数美等及命中的证据片段；</li>
+          <li><b>环境检测关键词</b>：<code>navigator.*</code> / <code>screen.*</code> / Canvas / WebGL / Audio / <code>Function.prototype.toString</code> / <code>getOwnPropertyDescriptor</code> / <code>getPrototypeOf</code> / <code>Symbol.toStringTag</code> / <code>document.all</code> / Worker / eval 等，分别统计内联 HTML 与外链脚本里的命中次数与上下文；</li>
+          <li><b>挑战与证明解码</b>：火山引擎 WAF 的 <code>__waf_verification_challenge</code> JSON 与 <code>_waf_verification_proof</code> cookie 解码（基线数组 12 项 + 7 个探针结果，带字段标签）；</li>
+          <li><b>cookie 与脚本清单</b>：cookie 名称 / 长度（挑战类给预览）、内联脚本长度、外链 JS 抓取大小与错误；</li>
+          <li><b>该页面环境下的 env_audit.js 摘要</b>：74 属性 / 44 函数 / 21 原型 / 8 DOM 集合 / 7 键集 / 语义 / 跨 realm 的计数与异常（目标页面自身可能已 patch 某些 API，异常正好反映这一点）。</li>
+        </ul>
+
+        <h3 id="sp-flow">怎么确定它的检查手段</h3>
+        <p>探针结果给出「它读了哪些 API」的静态证据；进一步确认「它真的检查了这些」需要差分实验：</p>
+        <ol>
+          <li>先看探针结果里的厂商线索与关键词命中（例如命中 <code>navigator.webdriver</code>、<code>Function.prototype.toString</code>、<code>getImageData</code>、<code>readPixels</code>）；</li>
+          <li>对候选属性做单点改动（只改一个：<code>Object.defineProperty(navigator,'webdriver',{get:()=>false})</code>、给 Canvas/WebGL 回读加噪声、包装某个函数、改 <code>screen.width</code> / <code>hardwareConcurrency</code> / 时区）；</li>
+          <li>重新检测 / 刷新目标页，对比状态码、挑战 cookie、探针结果（如 WAF 证明里的位掩码与探针输出）哪一项发生变化——变了就说明该项在检查范围内；</li>
+          <li>换浏览器类型交叉验证（「指纹采集结果」里的干净 Chrome / Playwright / 指纹浏览器对比），并可用 <code>tools/tls_ja3_capture.py</code> 判断是否涉及 TLS 指纹。</li>
+        </ol>
+        <p class="env-note">仅用于你自有或已获授权的站点研究；探针会用本机 Chrome/Playwright 真实访问目标 URL。完整的命令行用法与输出字段见 <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/docs/site-env-probe.md" target="_blank" rel="noopener">docs/site-env-probe.md</a>。</p>
+      </div>
     </div>
   </div>
 
@@ -1807,10 +2026,13 @@ updateFunToString(Document);
   <section class="about-site" aria-labelledby="about-title">
     <div>
       <h2 id="about-title">关于浏览器指纹实验室</h2>
-      <p>浏览器指纹实验室是一个本地优先的浏览器指纹检测与 JavaScript 补环境研究工具。一次采集覆盖 Canvas、WebGL/WebGL2、WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、编解码、内容拦截器、跨上下文一致性、UA 专有属性、IP/时区/语言匹配、电池校验与篡改自检等 31 个维度，并提供可复现的 Node.js 补环境方案。除可关闭的多视点 IP 检测（URL 加 ?ip=0）外，所有指纹计算在浏览器本地完成，设备指纹不会上传。</p>
+      <p>浏览器指纹实验室是一个本地优先的浏览器指纹检测与 JavaScript 补环境研究工具。一次采集覆盖 Canvas、WebGL/WebGL2、WebGPU、Audio、字体、硬件、时区、Client Hints、WebRTC、插件/MIME、编解码、内容拦截器、跨上下文一致性、UA 专有属性、IP/时区/语言匹配、电池校验与篡改自检、环境属性与原型、WAF 挑战指纹等 33 个维度，并提供可复现的 Node.js 补环境方案。除可关闭的多视点 IP 检测（URL 加 ?ip=0）外，所有指纹计算在浏览器本地完成，设备指纹不会上传。</p>
+      <p><b>独立环境检测脚本 <code>env_audit.js</code></b>：只读检查属性描述符、原型链、<code>Function.prototype.toString</code>、DOM 集合类型、键集与跨 realm 语义，可整段粘贴到任意页面的 DevTools Console 或通过 Playwright 注入。本页「环境检测脚本」标签页提供脚本下载、Console 用法与实时结果，完整清单见 <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/docs/env-audit.md" target="_blank" rel="noopener">docs/env-audit.md</a>。</p>
       <p>项目适合用于浏览器指纹学习、反爬与风控环境一致性排查、JS 逆向补环境验证。案例覆盖瑞数、Akamai、Cloudflare、AWS WAF、加速乐等挑战层，以及 h5st、a_bogus、x-s、x-zse-96 等签名参数；GitHub 仓库包含 19 个 L1–L6 案例、TLS/JA3 ClientHello 捕获工具、<code>fp_env_patch.js</code> 原型链补环境与浏览器/Node.js visitorId 对照 demo。</p>
       <div class="about-links">
         <a href="https://github.com/jimmy-Smile-ltl/fingerprint" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/env_audit.js" target="_blank" rel="noopener">env_audit.js</a>
+        <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/docs/env-audit.md" target="_blank" rel="noopener">环境检测清单</a>
         <a href="https://github.com/jimmy-Smile-ltl/fingerprint/tree/main/cases" target="_blank" rel="noopener">19 个案例</a>
         <a href="https://github.com/jimmy-Smile-ltl/fingerprint/tree/main/tools" target="_blank" rel="noopener">TLS / JA3 工具</a>
         <a href="https://github.com/jimmy-Smile-ltl/fingerprint/blob/main/README.md" target="_blank" rel="noopener">README</a>
@@ -1833,6 +2055,14 @@ updateFunToString(Document);
       <details>
         <summary>浏览器和 Node.js 的 visitorId 能保持一致吗？</summary>
         <p>可以。通过 <code>fp_env_patch.js</code> 补全浏览器环境，再把真实浏览器报告注入 Node.js，即可重算出相同的 visitorId；仓库的 parity demo 会逐项验证。</p>
+      </details>
+      <details>
+        <summary>环境检测脚本 env_audit.js 是什么，能单独使用吗？</summary>
+        <p>它是本项目的独立浏览器环境检测脚本：只读检查 74 项属性描述符（实例 / 原型、getter / 值、是否原生）、44 个函数 / getter 的 <code>[native code]</code> 与自有 <code>toString</code> 覆盖、21 个宿主对象的原型链与 <code>[[Class]]</code>、8 类 DOM 集合、window / document / navigator 键集与 for-in 数量、eval 语义以及 iframe 跨 realm 语义。可以整段粘贴到任意页面的 DevTools Console 后执行 <code>await window.__fpCollectEnvAudit()</code>，也可以用 Playwright <code>add_script_tag</code> 注入；本页「环境检测脚本」标签页与「环境属性与原型」维度展示的就是它的结果。</p>
+      </details>
+      <details>
+        <summary>站点环境检测（输入 URL）怎么用？</summary>
+        <p>需要先在本机仓库根目录启动探针服务：<code>python tools/site_env_probe.py --serve</code>（只监听 <code>127.0.0.1:8799</code>），然后打开 <code>http://127.0.0.1:8799/test_fp.html</code>，切到「站点环境检测」标签页，输入 URL 后点击「检测该站点」。探针会用真实浏览器访问目标站点，返回状态码 / 拦截页、WAF 厂商线索、环境检测关键词、火山引擎 WAF 挑战与证明解码、cookie / 脚本清单，以及在该页面运行的 <code>env_audit.js</code> 摘要。静态托管页没有后端，需要本机探针服务配合；完整说明见 <code>docs/site-env-probe.md</code>。</p>
       </details>
     </div>
   </section>
@@ -1881,7 +2111,7 @@ const setStatus = (t, type) => { const e=$('status'); e.textContent=t; e.classNa
 
 // Tab switch
 window.switchTab = function(tab) {
-  ['collect', 'coverage', 'tls', 'cases', 'guide'].forEach(function(name) {
+  ['collect', 'envaudit', 'siteprobe', 'coverage', 'tls', 'cases', 'guide'].forEach(function(name) {
     const active = name === tab;
     const btn = $('tab-' + name);
     const pane = $('tab-' + name + '-content');
@@ -1895,6 +2125,8 @@ window.switchTab = function(tab) {
   $('status').style.display = 'none';
   if (tab !== 'collect') $('env-code-panel').style.display = 'none';
   if (tab === 'collect') setTimeout(updateNavEdge, 0);
+  if (tab === 'envaudit' && typeof window.renderEnvAuditTab === 'function') window.renderEnvAuditTab();
+  if (tab === 'siteprobe' && typeof window.renderSiteProbeTab === 'function') window.renderSiteProbeTab();
   if (tab === 'tls' && typeof window.probeTls === 'function') window.probeTls();
   // 切换标签时保留已采集结果，回来无需重跑
 };
@@ -2246,6 +2478,17 @@ const DIM_EXPLAIN = {
       '全部“原生”= 没有在 toString 层面看到改写痕迹；这只是一种能力，不代表环境完全真实。',
       '被改写先怀疑隐私扩展、企业代理和调试工具，不要直接判定为爬虫。',
       '做补环境时可以把这一栏当作自检清单：每出现一项“被改写”，就去对齐对应 API 的源码文本与原型。'
+    ]
+  },
+  'env-audit': {
+    more: [
+      '同样的值，可以由原生 getter 返回，也可以由 Object.defineProperty(navigator, "webdriver", { get: () => false }) 伪造；后者会让属性变成实例自有 accessor，且 getter 源码不是 [native code]。',
+      '瑞数等 VM 还会比对 window/document 键集与 for-in 数量、DOM 集合原型、iframe 跨 realm 的 Array/Function/Object 行为与 eval 直接调用语义；本维度把可观察到的部分全部列出来。'
+    ],
+    details: [
+      '「属性 · xxx」行：看 owner 是原型还是实例、native 是否 ✓、值是否为预期；实例自有覆盖与非原生 getter 会标黄。',
+      '「函数 · xxx」行与「原型 · xxx」行覆盖 Function.prototype.toString、DOM 集合 [[Class]] 与 Symbol.toStringTag。',
+      '键集数量与具体浏览器版本/页面全局变量有关，只作对照展示；navigator / screen / history / performance 出现自有键才标黄。'
     ]
   }
 };
@@ -3257,6 +3500,117 @@ function makeSupplementalDims(s) {
     ] : [{k:'状态', v:ip.reason || '不可用', w:!ip.disabled}]
   });
 
+  // Browser environment audit (env_audit.js): descriptors / prototypes / toString / keysets / realm
+  const ea = s.envAudit || {};
+  const eaSum = ea.summary || {};
+  const eaAnomalies = Array.isArray(eaSum.anomalies) ? eaSum.anomalies : [];
+  const eaProps = Array.isArray(ea.properties) ? ea.properties : [];
+  const eaFuncs = Array.isArray(ea.functions) ? ea.functions : [];
+  const eaProtos = Array.isArray(ea.prototypes) ? ea.prototypes : [];
+  const eaColls = Array.isArray(ea.collections) ? ea.collections : [];
+  const eaChecks = Array.isArray(ea.checks) ? ea.checks : [];
+  const eaRealmChecks = (ea.realm && Array.isArray(ea.realm.checks)) ? ea.realm.checks : [];
+  const eaKeySets = ea.keySets || {};
+  dims.push({
+    id: 'env-audit', group: '对抗与行为', label: '环境属性与原型', tag: 'EnvMap', cat: 'detect',
+    alert: false,
+    summary: ea.available
+      ? (eaAnomalies.length ? (eaAnomalies.length + ' 项异常 / ' + (eaSum.propertyCount || 0) + ' 属性') : ((eaSum.propertyCount || 0) + ' 属性 · ' + (eaSum.functionCount || 0) + ' 函数 · 全部原生'))
+      : '不可用',
+    principle: 'WAF / 瑞数这类环境检测看的不只是「值对不对」，而是「属性的来源与形态对不对」：navigator.webdriver 来自 Navigator.prototype 的原生 getter 还是实例自有属性、getter 的 Function.prototype.toString 是否仍为 [native code]、宿主对象的原型链与 [[Class]]（Symbol.toStringTag）、DOM 集合是不是 HTMLCollection / NodeList 而不是裸数组、window / document / navigator 的键集与 for-in 数量、iframe 跨 realm 的 Array/Function/Object 语义以及 eval 的直接/间接调用语义。此维度把 env_audit.js 的检查结果完整列出。',
+    note: 'env_audit.js 也可单独使用：把仓库根目录的 env_audit.js 整段粘贴到任意页面的 DevTools Console，执行 await window.__fpCollectEnvAudit() 即可得到同一份 JSON。纯本地只读，不发起请求。缺失的属性（如 Chrome 没有 oscpu、Firefox 没有 userAgentData）不算异常；黄色表示非原生 getter/函数、实例自有覆盖、原型链/集合类型不符或键集出现自动化特征名——与「篡改自检」一样，先怀疑隐私扩展、调试工具与补环境。',
+    two: true,
+    rows: ea.available ? [
+      {k:'检查统计', v:'属性 ' + (eaSum.propertyCount || 0) + ' · 函数 ' + (eaSum.functionCount || 0) + '（原生 ' + (eaSum.nativeFunctions || 0) + '）· 原型 ' + (eaSum.prototypeCount || 0) + ' · 集合 ' + (eaSum.collectionCount || 0) + ' · 键集 ' + (eaSum.keySetCount || 0) + ' · 异常 ' + (eaSum.anomalyCount || 0), expected:'异常 0 为佳', b:eaAnomalies.length > 0, g:eaAnomalies.length === 0},
+      ...eaAnomalies.map(function(item) { return {k:'异常 · ' + item.title, v:item.detail || '—', expected:'原生语义', w:1}; }),
+      ...eaProps.map(function(item) {
+        return {
+          k:'属性 · ' + item.target,
+          v:(item.owner || '—') + ' · ' + item.kind + (item.native == null ? '' : ' · ' + (item.native ? 'native ✓' : 'native ✗')) + ' · 值 ' + item.value,
+          expected:item.expectOwner ? ('来自 ' + item.expectOwner) : '任意来源',
+          w:item.ok === false, g:item.ok === true
+        };
+      }),
+      ...eaFuncs.filter(function(item) { return item.present !== false; }).map(function(item) {
+        return {
+          k:'函数 · ' + item.path,
+          v:(item.owner || '—') + ' · ' + (item.kind || 'value') + ' · ' + (item.native ? 'native ✓' : 'native ✗') + ' · name=' + (item.name || '—') + ' · length=' + item.length + (item.ownToString ? ' · 自有 toString ✗' : ''),
+          expected:'[native code]',
+          w:item.ok === false, g:item.ok === true
+        };
+      }),
+      ...eaProtos.filter(function(item) { return item.present !== false; }).map(function(item) {
+        return {
+          k:'原型 · ' + item.key,
+          v:(item.tag || '—') + ' · ctor=' + (item.ctor || '—') + ' · 链 ' + ((item.chain || []).join(' → ') || '—') + (item.toStringTag ? ' · @@toStringTag=' + item.toStringTag : ''),
+          expected:'[object ' + item.expected + ']',
+          w:item.ok === false, g:item.ok === true
+        };
+      }),
+      ...eaColls.filter(function(item) { return item.present !== false; }).map(function(item) {
+        return {
+          k:'集合 · ' + item.key,
+          v:(item.tag || '—') + ' · ctor=' + (item.ctor || '—') + ' · isArray=' + yesNo(item.isArray) + ' · length=' + (item.length == null ? '—' : item.length),
+          expected:item.expected,
+          w:item.ok === false, g:item.ok === true
+        };
+      }),
+      ...Object.keys(eaKeySets).map(function(target) {
+        const ks = eaKeySets[target] || {};
+        return {k:'键集 · ' + target, v:'own ' + ks.own + ' / keys ' + ks.keys + ' / for-in ' + ks.forIn + (ks.badKeys && ks.badKeys.length ? ' · 异常键 ' + ks.badKeys.join(', ') : ''), expected:'navigator / screen / history / performance 通常 own=0', w:(ks.badKeys && ks.badKeys.length > 0) || (['navigator','screen','history','performance'].indexOf(target) >= 0 && ks.own > 0)};
+      }),
+      ...eaChecks.map(function(item) {
+        return {k:'语义 · ' + item.name, v:(item.ok ? '通过' : '未通过') + (item.detail ? ' · ' + item.detail : ''), expected:'通过', w:item.ok === false, g:item.ok === true};
+      }),
+      ...eaRealmChecks.map(function(item) {
+        return {k:'跨 realm · ' + item.name, v:item.ok ? '通过' : ('未通过' + (item.detail ? ' · ' + item.detail : '')), expected:'通过', w:item.ok === false, g:item.ok === true};
+      }),
+      ...((ea.missingProperties && ea.missingProperties.length) ? [{k:'本浏览器不存在的属性（不算异常）', v:ea.missingProperties.join(', '), expected:'按浏览器而异'}] : []),
+      ...((ea.missingFunctions && ea.missingFunctions.length) ? [{k:'本浏览器不存在的函数', v:ea.missingFunctions.join(', '), expected:'按浏览器而异'}] : [])
+    ] : [{k:'状态', v:ea.reason || '不可用', w:1}]
+  });
+
+  // Volcengine WAF-style seeded challenge (local replication of the inline proof script)
+  const wc = s.wafChallenge || {};
+  const wcProbes = Array.isArray(wc.probes) ? wc.probes : [];
+  const wcBase = wc.baseFields || {};
+  const wcMismatch = wc.mismatchCount || 0;
+  const wcFlagText = (wc.flagBits || []).filter(function(b) { return b.on; })
+    .map(function(b) { return b.bit + '=' + b.name; }).join(' · ') || '无';
+  dims.push({
+    id: 'waf-challenge', group: '对抗与行为', label: 'WAF 挑战指纹', tag: 'WAF', cat: 'detect',
+    alert: wcMismatch > 0,
+    summary: wc.available
+      ? (wcMismatch ? (wcMismatch + ' 项探针异常') : (wcProbes.length + ' 项探针一致' + ((wc.unsupportedCount || 0) ? ' · ' + wc.unsupportedCount + ' 项不支持' : '')))
+      : '不可用',
+    principle: '火山引擎 WAF 会在部分站点（如新片场 xinpianchang.com）的 HTML 里内联一段校验脚本：先采集浏览器基线指纹（UA SHA-256 前缀、主版本、UA-CH 哈希、platform、首选语言、webdriver 位掩码、plugins/mimeTypes 数量、硬件、屏幕、触点），再用每次随机的 seed 串起 7 个探针——CSS 网格布局测量、Canvas 2D 像素回读、iframe 跨上下文 Number、Blob Worker 往返、WebGL clear+readPixels、Promise/setTimeout 时序、结构检查——结果与 token 一起写进 _waf_verification_proof cookie。此维度用本地随机种子复刻同一套算法，展示 WAF 会看到什么。',
+    note: '仅本地计算：不写 cookie、不发起挑战请求、不上报。种子每次刷新都不同，探针结果随种子变化属于正常；探针结果与预期不符通常意味着原生 API 被改写、无头/补环境渲染异常或该能力被禁用。位掩码按火山引擎脚本定义：1=webdriver true、2=自有属性、4=getter 存在、8=getter 原生、16=ontouchstart、32=触屏、64=UA-CH。',
+    two: true,
+    rows: wc.available ? [
+      {k:'算法 / 种子', v:(wc.algorithm || '—') + ' · ' + (wc.seedMasked || '—') + '（' + (wc.seedLength || 0) + ' hex）', expected:'每次刷新随机'},
+      {k:'UA 哈希前缀', v:wcBase.uaHash || '—', h:true},
+      {k:'浏览器主版本', v:wcBase.browserMajor == null ? '—' : wcBase.browserMajor},
+      {k:'UA-CH 哈希', v:wcBase.chHash || '未提供（非 Chromium）'},
+      {k:'platform / 首选语言', v:(wcBase.platform || '—') + ' / ' + (wcBase.firstLanguage || '—')},
+      {k:'webdriver 位掩码', v:(wcBase.flags == null ? '—' : wcBase.flags + '（0b' + Number(wcBase.flags).toString(2) + '）') + (wcBase.flags ? ' · ' + wcFlagText : ''), expected:'按位反映 webdriver / 触屏 / UA-CH', b:(Number(wcBase.flags) & 1) === 1},
+      {k:'plugins / mimeTypes', v:(wcBase.plugins == null ? '—' : wcBase.plugins) + ' / ' + (wcBase.mimeTypes == null ? '—' : wcBase.mimeTypes)},
+      {k:'hardware / deviceMemory', v:(wcBase.hardwareConcurrency == null ? '—' : wcBase.hardwareConcurrency) + ' 核 / ' + (wcBase.deviceMemory == null ? '—' : wcBase.deviceMemory) + ' GB'},
+      {k:'屏幕 [w,h,aw,ah,depth,pix,dpr]', v:(wcBase.screen || []).join(', '), h:true},
+      {k:'maxTouchPoints', v:wcBase.maxTouchPoints == null ? '—' : wcBase.maxTouchPoints},
+      ...wcProbes.map(function(probe) {
+        return {
+          k: probe.id + ' · ' + probe.name,
+          v: probe.ok === null ? (probe.result + '（不支持/超时）')
+            : (probe.result + (probe.ok ? '' : ' ≠ 预期 ' + probe.expected)),
+          expected: probe.expected || '与种子推导值一致',
+          b: probe.ok === false, w: probe.ok === null, g: probe.ok === true
+        };
+      }),
+      {k:'本地链式摘要', v:wc.chainDigest || '—', expected:'由 base + probes 哈希得到', g:wc.allOk === true},
+      {k:'探针顺序', v:(wc.probeOrder || []).join(' → '), expected:'101, 102, 104, 103, 105, 106, 107'}
+    ] : [{k:'状态', v:wc.reason || '不可用', w:1}]
+  });
+
   return dims;
 }
 
@@ -3597,6 +3951,334 @@ window.copyReport = function() {
     setStatus('完整指纹报告已复制到剪贴板','done');
     setTimeout(()=>$('status').style.display='none',2500);
   }).catch(()=>{ setStatus('复制失败','error'); });
+};
+
+// ========== 环境检测脚本 env_audit.js ==========
+window.renderEnvAuditTab = function() {
+  const host = $('ea-live');
+  if (!host) return;
+  const report = window._lastReport;
+  const ea = report && report.supplemental ? report.supplemental.envAudit : null;
+  if (!ea || !ea.available) {
+    host.innerHTML = '<p class="ea-msg">尚未采集。切到「指纹采集结果」点击「采集全部指纹」后再回来，这里会显示本次环境审计摘要；也可以直接把 env_audit.js 粘贴到任意页面 Console 使用。</p>';
+    return;
+  }
+  const s = ea.summary || {};
+  const anomalies = Array.isArray(s.anomalies) ? s.anomalies : [];
+  const cards = [
+    ['属性描述符', s.propertyCount], ['函数 / getter', s.functionCount], ['原型 / [[Class]]', s.prototypeCount],
+    ['DOM 集合', s.collectionCount], ['键集', s.keySetCount], ['语义检查', s.checkCount], ['跨 realm', s.realmCheckCount]
+  ].map(function(item) {
+    return '<div class="ea-stat"><b>' + escapeHtml(item[1] == null ? '—' : item[1]) + '</b><span>' + escapeHtml(item[0]) + '</span></div>';
+  }).join('');
+  const anomalyHtml = anomalies.length
+    ? '<ul class="ea-anomalies">' + anomalies.slice(0, 12).map(function(a) {
+        return '<li><b>' + escapeHtml(a.title) + '</b>' + (a.detail ? ' — ' + escapeHtml(a.detail) : '') + '</li>';
+      }).join('') + '</ul>'
+    : '<p class="ea-ok">未发现异常：' + escapeHtml(s.propertyCount || 0) + ' 项属性、' + escapeHtml(s.functionCount || 0) + ' 个函数 / getter、' + escapeHtml(s.prototypeCount || 0) + ' 个宿主原型均符合原生形态。缺失属性 ' + escapeHtml(s.missingPropertyCount == null ? 0 : s.missingPropertyCount) + ' 项（按浏览器而异，不算异常）。</p>';
+  host.innerHTML = '<div class="ea-stats">' + cards + '</div>' + anomalyHtml
+    + '<p class="ea-msg">本次采集耗时 ' + escapeHtml(report.elapsed == null ? '—' : report.elapsed) + ' ms；来源：<code>window._lastReport.supplemental.envAudit</code>，点击下方「查看明细维度」看 179 行逐项结果。</p>';
+};
+
+window.openEnvAuditDim = function() {
+  window.switchTab('collect');
+  if (typeof window.showDim === 'function') window.showDim('env-audit');
+};
+
+window.copyEnvAuditJson = function() {
+  const report = window._lastReport;
+  const ea = report && report.supplemental && report.supplemental.envAudit;
+  if (!ea) { $('ea-msg').textContent = '还没有采集结果，请先切到「指纹采集结果」点击「采集全部指纹」'; return; }
+  navigator.clipboard.writeText(JSON.stringify(ea, null, 2)).then(function() {
+    $('ea-msg').textContent = '本次环境审计 JSON 已复制（' + Math.round(JSON.stringify(ea).length / 1024) + ' KB）';
+  }).catch(function() { $('ea-msg').textContent = '复制失败'; });
+};
+
+window.copyEnvAuditSnippet = function() {
+  const snippet = "const report = await window.__fpCollectEnvAudit();\nconsole.log(report.summary);\nconsole.table(report.properties.filter(p => !p.ok));\ncopy(JSON.stringify(report, null, 2));";
+  navigator.clipboard.writeText(snippet).then(function() {
+    $('ea-msg').textContent = 'Console 用法已复制（先粘贴 env_audit.js，再执行）';
+  }).catch(function() { $('ea-msg').textContent = '复制失败'; });
+};
+
+window.fetchEnvAuditScript = async function() {
+  const res = await fetch('./env_audit.js', { cache: 'no-store' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  return await res.text();
+};
+
+window.downloadEnvAuditScript = async function() {
+  try {
+    const text = await window.fetchEnvAuditScript();
+    const blob = new Blob([text], { type: 'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'env_audit.js';
+    a.click(); URL.revokeObjectURL(url);
+    $('ea-msg').textContent = '已下载 env_audit.js（' + Math.round(text.length / 1024) + ' KB）';
+  } catch (error) {
+    $('ea-msg').textContent = '下载失败：' + (error && error.message) + '（可从仓库根目录复制 env_audit.js）';
+  }
+};
+
+window.copyEnvAuditFile = async function() {
+  try {
+    const text = await window.fetchEnvAuditScript();
+    await navigator.clipboard.writeText(text);
+    $('ea-msg').textContent = 'env_audit.js 全文已复制，可粘贴到任意页面 Console';
+  } catch (error) {
+    $('ea-msg').textContent = '复制失败：' + (error && error.message);
+  }
+};
+
+// ========== 站点环境检测（URL 探针服务 tools/site_env_probe.py --serve） ==========
+window.getProbeBase = function() {
+  try {
+    const q = new URLSearchParams(location.search).get('probe');
+    if (q) return q.replace(/\/$/, '');
+  } catch (error) { /* ignore */ }
+  if (location.protocol === 'http:' && location.port === '8799') return '';
+  return 'http://127.0.0.1:8799';
+};
+
+window.checkProbeHealth = async function() {
+  const pill = $('sp-service');
+  if (!pill) return;
+  const base = window.getProbeBase();
+  try {
+    const res = await fetch(base + '/api/health', { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    window.probeServiceState = data;
+    pill.textContent = '探针服务：已连接（' + (base || location.origin) + '）';
+    pill.className = 'sp-pill ok';
+  } catch (error) {
+    window.probeServiceState = null;
+    pill.textContent = '探针服务：未连接（' + base + '）';
+    pill.className = 'sp-pill bad';
+  }
+};
+
+window.renderSiteProbeTab = function() { window.checkProbeHealth(); };
+
+window.runSiteProbe = async function() {
+  const input = $('sp-url');
+  const msg = $('sp-msg');
+  const out = $('sp-result');
+  const btn = $('sp-run');
+  if (!input || !msg || !out || !btn) return;
+  let raw = (input.value || '').trim();
+  if (!raw) { msg.textContent = '请输入目标 URL'; return; }
+  if (!/^https?:\/\//i.test(raw)) raw = 'https://' + raw;
+  let parsed;
+  try { parsed = new URL(raw); } catch (error) { msg.textContent = 'URL 格式不正确'; return; }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') { msg.textContent = '只支持 http:// 或 https://'; return; }
+  const base = window.getProbeBase();
+  const headed = !!($('sp-headed') && $('sp-headed').checked);
+  btn.disabled = true;
+  msg.textContent = '检测中…（真实浏览器访问目标站点，约 10–25 秒）';
+  out.innerHTML = '<p class="ea-msg">正在用本机浏览器访问目标站点、抓取脚本并运行 env_audit.js…</p>';
+  const controller = new AbortController();
+  const timer = setTimeout(function() { controller.abort(); }, 120000);
+  try {
+    const res = await fetch(base + '/api/probe', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: parsed.href, headed: headed }),
+      signal: controller.signal
+    });
+    let data = null;
+    try { data = await res.json(); } catch (error) { data = null; }
+    if (!res.ok || !data || data.ok === false) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    window._siteProbeResult = data;
+    window.renderSiteProbeResult(data);
+    msg.textContent = '检测完成（' + (Math.round((data.durationMs || 0) / 100) / 10) + ' s）';
+    const pill = $('sp-service');
+    if (pill) { pill.textContent = '探针服务：已连接'; pill.className = 'sp-pill ok'; }
+  } catch (error) {
+    const text = (error && (error.name === 'AbortError' || error.message === 'The user aborted a request.')) ? '请求超时（120 s）'
+      : ((error && error.message) || '请求失败');
+    msg.textContent = '检测失败：' + text;
+    out.innerHTML = '<p class="sp-note bad"><b>无法调用探针服务</b> ' + escapeHtml(base || location.origin)
+      + '<br>请确认已在本机仓库根目录执行 <code>python tools/site_env_probe.py --serve</code>，并通过 <code>http://127.0.0.1:8799/test_fp.html</code> 打开本页。错误：' + escapeHtml(text) + '</p>';
+  } finally {
+    clearTimeout(timer);
+    btn.disabled = false;
+  }
+};
+
+window.copySiteProbeJson = function() {
+  if (!window._siteProbeResult) { $('sp-msg').textContent = '还没有检测结果'; return; }
+  navigator.clipboard.writeText(JSON.stringify(window._siteProbeResult, null, 2)).then(function() {
+    $('sp-msg').textContent = '原始探测 JSON 已复制（' + Math.round(JSON.stringify(window._siteProbeResult).length / 1024) + ' KB）';
+  }).catch(function() { $('sp-msg').textContent = '复制失败'; });
+};
+
+window.renderSiteProbeResult = function(data) {
+  const host = $('sp-result');
+  if (!host) return;
+  const esc = escapeHtml;
+  const vendors = Array.isArray(data.vendors) ? data.vendors : [];
+  const keywords = Array.isArray(data.keywords) ? data.keywords : [];
+  const cookies = Array.isArray(data.cookies) ? data.cookies : [];
+  const ext = (data.scripts && Array.isArray(data.scripts.external)) ? data.scripts.external : [];
+  const inline = (data.scripts && Array.isArray(data.scripts.inline)) ? data.scripts.inline : [];
+  const ea = data.envAudit || {};
+  const eaSum = ea.summary || {};
+  const cards = [
+    ['HTTP 状态', data.status == null ? '—' : data.status],
+    ['耗时', (Math.round((data.durationMs || 0) / 100) / 10) + ' s'],
+    ['内联脚本', (data.scripts && data.scripts.inlineCount) || 0],
+    ['外链 JS（已抓）', ext.filter(function(x) { return x.fetched; }).length + ' / ' + ext.length],
+    ['关键词命中', keywords.length],
+    ['env_audit 异常', ea.available ? (eaSum.anomalyCount == null ? '—' : eaSum.anomalyCount) : '—']
+  ].map(function(item) {
+    return '<div class="sp-card"><b>' + esc(item[1]) + '</b><span>' + esc(item[0]) + '</span></div>';
+  }).join('');
+
+  let html = '';
+  html += '<div class="sp-actions">'
+    + '<button class="btn" onclick="copySiteProbeJson()">复制原始 JSON</button>'
+    + '<span class="ea-msg">目标：' + esc(data.finalUrl || data.url || '—') + '</span></div>';
+  html += '<div class="sp-cards">' + cards + '</div>';
+
+  const metaBits = [];
+  if (data.title) metaBits.push('标题：' + data.title);
+  if (data.headers && data.headers.server) metaBits.push('Server：' + data.headers.server);
+  if (data.headers && data.headers.xRequestId) metaBits.push('X-Request-ID：' + data.headers.xRequestId);
+  if (data.headers && data.headers.traceId) metaBits.push('X-Trace-ID：' + data.headers.traceId);
+  if (metaBits.length) html += '<p class="sp-mono">' + esc(metaBits.join(' · ')) + '</p>';
+  if (data.blockedPage) {
+    html += '<p class="sp-note bad"><b>返回错误状态 / 疑似拦截页</b> HTTP ' + esc(data.status) + (data.blockText ? ' · ' + esc(data.blockText) : '') + '</p>';
+  } else if (data.blockText) {
+    html += '<p class="sp-note">页面包含拦截 / 风控提示文本：' + esc(data.blockText) + '</p>';
+  }
+  if (data.navigationError) html += '<p class="sp-note bad"><b>导航异常</b> ' + esc(data.navigationError) + '</p>';
+
+  html += '<div class="sp-section"><h4>厂商 / 产品线索</h4>';
+  if (vendors.length) {
+    html += '<div>' + vendors.map(function(v) {
+      return '<span class="sp-badge">' + esc(v.name) + ' ×' + esc(v.count) + '</span>';
+    }).join('') + '</div>';
+    vendors.forEach(function(v) {
+      if (v.evidence && v.evidence.length) {
+        html += '<p class="sp-mono"><b>' + esc(v.name) + '</b> · ' + esc(v.evidence[0]) + '</p>';
+      }
+    });
+  } else {
+    html += '<p class="ea-msg">未命中已知厂商规则（可能是自研风控或纯服务端风控，仍需看下面的关键词与差分实验）。</p>';
+  }
+  html += '</div>';
+
+  const waf = data.waf;
+  if (waf) {
+    html += '<div class="sp-section"><h4>火山引擎 WAF 挑战 / 证明解码</h4>';
+    if (waf.challenge) {
+      const ch = waf.challenge;
+      html += '<p class="sp-mono">challenge：v=' + esc(ch.v) + ' · cid=' + esc(ch.cid) + ' · plan_version=' + esc(ch.planVersion)
+        + ' · probe_ids=' + esc(JSON.stringify(ch.probeIds || [])) + '</p>';
+      if (ch.token) html += '<pre class="sp-code">' + esc(JSON.stringify(ch.token, null, 2)) + '</pre>';
+    }
+    if (waf.proof) {
+      const base = waf.proof.base;
+      const results = waf.proof.results;
+      const labels = waf.baseLabels || [];
+      if (Array.isArray(base)) {
+        html += '<div class="table-wrap"><table class="sp-table"><thead><tr><th>基线字段</th><th>值</th></tr></thead><tbody>';
+        base.forEach(function(val, idx) {
+          html += '<tr><td>' + esc(labels[idx] || ('#' + idx)) + '</td><td class="sp-mono">' + esc(JSON.stringify(val)) + '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+      }
+      if (Array.isArray(results)) {
+        const ids = Array.isArray(waf.probeIds) ? waf.probeIds : [];
+        const probeLabels = waf.probeLabels || {};
+        html += '<div class="table-wrap"><table class="sp-table"><thead><tr><th>探针</th><th>结果</th></tr></thead><tbody>';
+        results.forEach(function(val, idx) {
+          const pid = ids[idx];
+          const label = pid != null ? (pid + ' · ' + (probeLabels[String(pid)] || '')) : ('#' + idx);
+          html += '<tr><td>' + esc(label) + '</td><td class="sp-mono">' + esc(JSON.stringify(val)) + '</td></tr>';
+        });
+        html += '</tbody></table></div>';
+      }
+      if (!Array.isArray(base) && !Array.isArray(results)) {
+        html += '<p class="sp-mono">' + esc(JSON.stringify(waf.proof)) + '</p>';
+      }
+    }
+    html += '</div>';
+  }
+
+  html += '<div class="sp-section"><h4>环境检测关键词（' + keywords.length + ' 类命中）</h4>';
+  if (keywords.length) {
+    html += '<div class="table-wrap"><table class="sp-table"><thead><tr><th>类别</th><th>关键词</th><th>次数</th><th>上下文</th></tr></thead><tbody>';
+    keywords.forEach(function(k) {
+      html += '<tr><td>' + esc(k.category) + '</td><td>' + esc(k.term) + '</td><td class="sp-mono">' + esc(k.count)
+        + '<br><span class="ea-msg">html ' + esc(k.inHtml) + ' / js ' + esc(k.inScripts) + '</span></td><td class="sp-mono">'
+        + esc(k.sample || '') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  } else {
+    html += '<p class="ea-msg">没有命中环境检测关键词（可尝试勾选「显示浏览器窗口」后重试；也可能站点把检测放在外部脚本或服务端）。</p>';
+  }
+  html += '</div>';
+
+  html += '<div class="sp-section"><h4>该页面环境下的 env_audit.js</h4>';
+  if (ea.available) {
+    html += '<p class="sp-mono">属性 ' + esc(eaSum.propertyCount == null ? '—' : eaSum.propertyCount)
+      + ' · 函数 ' + esc(eaSum.functionCount == null ? '—' : eaSum.functionCount)
+      + '（原生 ' + esc(eaSum.nativeFunctions == null ? '—' : eaSum.nativeFunctions) + '）'
+      + ' · 原型 ' + esc(eaSum.prototypeCount == null ? '—' : eaSum.prototypeCount)
+      + ' · 集合 ' + esc(eaSum.collectionCount == null ? '—' : eaSum.collectionCount)
+      + ' · 键集 ' + esc(eaSum.keySetCount == null ? '—' : eaSum.keySetCount)
+      + ' · 语义 ' + esc(eaSum.checkCount == null ? '—' : eaSum.checkCount)
+      + ' + 跨 realm ' + esc(eaSum.realmCheckCount == null ? '—' : eaSum.realmCheckCount)
+      + ' · 异常 ' + esc(eaSum.anomalyCount == null ? '—' : eaSum.anomalyCount) + '</p>';
+    const anomalies = Array.isArray(eaSum.anomalies) ? eaSum.anomalies : [];
+    if (anomalies.length) {
+      html += '<ul class="ea-anomalies">' + anomalies.map(function(a) {
+        return '<li><b>' + esc(a.title) + '</b>' + (a.detail ? ' — ' + esc(a.detail) : '') + '</li>';
+      }).join('') + '</ul>';
+      html += '<p class="ea-msg">异常可能来自目标页面自身的脚本或浏览器扩展（例如页面包装了 fetch / history），这正是 env_audit 想反映的环境形态。</p>';
+    }
+    if (ea.missingProperties && ea.missingProperties.length) {
+      html += '<p class="ea-msg">缺失属性（按浏览器而异）：' + esc(ea.missingProperties.join(', ')) + '</p>';
+    }
+  } else {
+    html += '<p class="ea-msg">未取得 env_audit 结果：' + esc(ea.reason || '未知原因') + '</p>';
+  }
+  html += '</div>';
+
+  html += '<div class="sp-section"><h4>Cookie（' + cookies.length + '）</h4>';
+  if (cookies.length) {
+    html += '<div class="table-wrap"><table class="sp-table"><thead><tr><th>名称</th><th>域</th><th>长度</th><th>HttpOnly</th><th>预览</th></tr></thead><tbody>';
+    cookies.forEach(function(c) {
+      html += '<tr><td>' + esc(c.name) + '</td><td class="sp-mono">' + esc(c.domain || '') + '</td><td class="sp-mono">'
+        + esc(c.valueLength == null ? '' : c.valueLength) + '</td><td>' + (c.httpOnly ? '是' : '否')
+        + '</td><td class="sp-mono">' + esc(c.valuePreview || '') + '</td></tr>';
+    });
+    html += '</tbody></table></div>';
+  } else {
+    html += '<p class="ea-msg">没有 cookie。</p>';
+  }
+  html += '</div>';
+
+  html += '<div class="sp-section"><h4>脚本（内联 ' + ((data.scripts && data.scripts.inlineCount) || 0) + ' · 外链 ' + ext.length + '）</h4>';
+  if (inline.length) {
+    html += '<details><summary class="ea-msg">内联脚本预览</summary><div class="table-wrap"><table class="sp-table"><thead><tr><th>#</th><th>长度</th><th>预览</th></tr></thead><tbody>';
+    inline.forEach(function(s) {
+      html += '<tr><td>' + esc(s.index) + '</td><td class="sp-mono">' + esc(s.length) + '</td><td class="sp-mono">' + esc(s.preview || '') + '</td></tr>';
+    });
+    html += '</tbody></table></div></details>';
+  }
+  if (ext.length) {
+    html += '<details><summary class="ea-msg">外链脚本（前 12 个）</summary><div class="table-wrap"><table class="sp-table"><thead><tr><th>URL</th><th>抓取</th><th>字节</th></tr></thead><tbody>';
+    ext.forEach(function(s) {
+      html += '<tr><td class="sp-mono">' + esc(s.url) + '</td><td>' + (s.fetched ? '成功' : esc(s.error || '失败'))
+        + '</td><td class="sp-mono">' + esc(s.bytes || 0) + '</td></tr>';
+    });
+    html += '</tbody></table></div></details>';
+  }
+  html += '</div>';
+  host.innerHTML = html;
 };
 
 // ========== 环境 JS 文件生成 ==========

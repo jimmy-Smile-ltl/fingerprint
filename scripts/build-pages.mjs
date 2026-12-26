@@ -28,6 +28,7 @@ cpSync(join(root, 'test_fp.html'), join(dist, 'index.html'));
 cpSync(join(root, 'test_fp.html'), join(dist, 'test_fp.html'));
 cpSync(join(root, 'all_fp.js'), join(dist, 'all_fp.js'));
 cpSync(join(root, 'supplemental_fp.js'), join(dist, 'supplemental_fp.js'));
+cpSync(join(root, 'env_audit.js'), join(dist, 'env_audit.js'));
 
 // Keep the demo self-contained: no esm.sh / CDN resolution at runtime.
 cpSync(join(root, 'vendor'), join(dist, 'vendor'), { recursive: true });
@@ -41,4 +42,4 @@ cpSync(join(root, 'deploy', 'sitemap.xml'), join(dist, 'sitemap.xml'));
 cpSync(join(root, 'docs', 'og-image.png'), join(dist, 'og-image.png'));
 
 console.log('[build-pages] dist/ ready');
-console.log('  index.html, test_fp.html, all_fp.js, supplemental_fp.js, vendor/, robots.txt, sitemap.xml, og-image.png, _headers');
+console.log('  index.html, test_fp.html, all_fp.js, supplemental_fp.js, env_audit.js, vendor/, robots.txt, sitemap.xml, og-image.png, _headers');

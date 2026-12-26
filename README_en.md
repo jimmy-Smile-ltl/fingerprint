@@ -13,9 +13,12 @@ covering the complete pipeline: *browser collection → Node.js environment patc
 Collect your real device fingerprint in a browser with one click, then inject that report into the Node.js environment
 so headless code emits a fingerprint identical to your real browser.
 
+> 🛡️ **Standalone browser environment audit script**: [`env_audit.js`](env_audit.js) — paste it into any page's DevTools Console or inject it with Playwright; it read-only inspects **74 property descriptors / 44 functions & getters' `toString` / 21 host prototypes / 8 DOM collection types / 7 key sets / eval semantics / iframe cross-realm**. The live page's "环境检测脚本" (Env Audit Script) tab downloads it, copies it and shows results for your browser; full checklist in [`docs/env-audit.md`](docs/env-audit.md). See [the section below](#️-browser-environment-audit-script-env_auditjs).
+
 ## Table of Contents
 
 - [Features](#features)
+- [🛡️ Browser environment audit script env_audit.js](#️-browser-environment-audit-script-env_auditjs)
 - [Structure](#structure)
 - [Quick Start](#quick-start)
 - [API Overview](#api-overview)
@@ -27,15 +30,19 @@ so headless code emits a fingerprint identical to your real browser.
 
 ## Features
 
+- **Standalone environment audit script** (`env_audit.js`): paste into any page console or inject with Playwright; checks 74 property descriptors (prototype vs instance, getter vs value, native), 44 functions & getters' `[native code]` and own `toString` overrides, 21 host prototype chains, 8 DOM collection types, 7 key sets & for-in counts, eval semantics and iframe cross-realm semantics — covering the same surface as Volcengine WAF and Ruishu environment checks
+- **Site environment probe (input a URL)**: web UI "站点环境检测" tab + local probe service `tools/site_env_probe.py` — opens a URL in a real browser and reports status / block page, WAF vendor hints, environment-check keywords, decoded `_waf_verification_proof`, and an `env_audit.js` summary; also available as a CLI
 - **Six core dimensions** (`all_fp.js`): Canvas (basic + advanced), WebGL (hardware params + shader pixels),
   Audio, Fonts, Hardware, Timezone — works in both browser and Node.js
-- **31-dimension coverage**: core six plus WebGL2/WebGPU, WebRTC, Client Hints, plugins/extensions,
+- **33-dimension coverage**: core six plus WebGL2/WebGPU, WebRTC, Client Hints, plugins/extensions,
   media/voice, permissions/storage, battery/sensors (with battery coherence checks and capability
   probes), codecs/DRM, CSS/DOM, JS engine, screen & vendor, expanded fonts/Canvas (with WebGL/Audio
   repeat-render noise checks), content blockers, cross-realm consistency (iframe/Worker/OffscreenCanvas),
   UA proprietary properties, IP/timezone/language matching (ip111-style multi-vantage egress IP: domestic /
   overseas / Cloudflare edge / Google reachability, online, opt-out), tamper self-check (37 probes),
-  automation markers (including FingerprintJS BotD-style signals), consistency checks and behavior sampling
+  environment audit (standalone `env_audit.js`: descriptors / prototype chains / toString / key sets / cross-realm),
+  automation markers (including FingerprintJS BotD-style signals), WAF challenge fingerprint (Volcengine WAF-style
+  seeded probes), consistency checks and behavior sampling
 - **Visual collection page** (`test_fp.html`): open in browser → auto-collect → grouped dimension nav →
   one-click copy/download of the report
 - **Dimension nav + rich explanations**: each dimension includes multi-paragraph principles and "how to read it" notes; a coverage map documents the L1–L6 layers
@@ -49,10 +56,60 @@ so headless code emits a fingerprint identical to your real browser.
 - **Static-deploy ready**: `npm run build:pages` produces a self-contained `dist/` (vendored md5) for Cloudflare Pages
   or any static host
 - **External evaluation harness** (`eval/`): launches or attaches to targets from outside the browser
-  (local Chrome, Edge, Playwright, Patchright, CDP, manual import), collects the same 31-dimension page and
+  (local Chrome, Edge, Playwright, Patchright, CDP, manual import), collects the same 33-dimension page and
   compares ordinary browsers with fingerprint browsers on completeness / stability / consistency (including
   the multi-vantage `ip-route` split-tunnel check) / stealth / isolation plus TLS/JA3 — see [eval/README.md](eval/README.md)
 - **Self-contained cases**: runnable real-world examples under `cases/`
+
+## 🛡️ Browser environment audit script env_audit.js
+
+Anti-bot / WAF systems (Volcengine WAF, Ruishu RiverSecurity, …) rarely judge a browser only by values — they look at **where a property comes from and how it is shaped**: is `navigator.webdriver` a native getter on `Navigator.prototype`, or a getter defined on the instance? Does `Function.prototype.toString` still return `[native code]`? Do the `window` / `document` key sets and `for-in` counts look right? Are DOM collections real `HTMLCollection` / `NodeList` objects rather than arrays?
+
+`env_audit.js` inspects all of that in one pass: local, read-only, dependency-free, and **usable outside this page** — it powers the page's "环境检测脚本" tab and the "环境属性与原型" dimension.
+
+| Category | Count | What it checks |
+|---|---|---|
+| Property descriptors | 74 | navigator(22) / screen(7) / document(16) / location(6) / window(15) / history(2) / performance(2) / crypto(3) / localStorage(4): owner (instance vs prototype), getter vs value, native, enumerable, value preview |
+| Function / getter toString | 44 | whether `Function.prototype.toString.call(fn)` still contains `[native code]`, own `toString` overrides, name / length (including `Navigator.prototype.webdriver`, `Screen.prototype.width`, `Document.prototype.cookie` getters/setters) |
+| Prototype chain / `[[Class]]` | 21 | `Object.prototype.toString.call()` tag, constructor, `getPrototypeOf(obj) === ctor.prototype`, `Symbol.toStringTag`, constructor chain |
+| DOM collections | 8 | `HTMLCollection` / `NodeList` / `DOMTokenList` / `MediaQueryList` / `PluginArray` / `MimeTypeArray` vs plain arrays; the five `document.all` quirks |
+| Key sets / for-in | 7 objects | window / document / navigator / screen / location / history / performance own / keys / for-in counts and `webdriver` / `selenium` / `cdc` / `driver` markers |
+| Semantics / cross-realm | 9 + 14 | direct / indirect eval semantics, `Function("return this")() === window`, native `Function.prototype.toString`, iframe Array / Function / Object / Date `instanceof` and `[[Class]]` |
+
+**Three ways to use it**
+
+```js
+// 1) This page: test_fp.html → "环境检测脚本" tab → download / copy / live results
+//    or "指纹采集结果" → 对抗与行为 → 环境属性与原型 (179 per-item rows)
+// 2) Any page's DevTools Console: paste env_audit.js, then run
+const report = await window.__fpCollectEnvAudit();
+console.log(report.summary);
+console.table(report.properties.filter(p => !p.ok));
+copy(JSON.stringify(report, null, 2));
+
+// 3) Playwright / Puppeteer
+await page.add_script_tag({ path: 'env_audit.js' });
+const report = await page.evaluate(() => window.__fpCollectEnvAudit());
+```
+
+The result contains `summary` (counts + `anomalies`), `properties`, `functions`, `prototypes`, `collections`, `keySets`, `checks`, `realm`. Common anomalies: own instance property shadowing a prototype getter (`prop-own:`), non-native getter / function (`prop-nonnative:` / `fn-nonnative:`), own `toString` override on a function (`fn-owntostring:`), prototype / `[[Class]]` mismatch (`proto:`), DOM collection replaced by an array (`coll:`), automation markers in own keys (`keys-bad:` / `keys-own:`), eval / cross-realm semantics failing (`check:` / `realm:`).
+
+> References: Ruishu `align_window` / `align_document` (window/document key sets & for-in), fakePTS three-branch toString, DOM collection types & `Symbol.toStringTag`, eval direct semantics; Volcengine WAF's webdriver bitmask and `Function.prototype.toString` checks. Full checklist in [`docs/env-audit.md`](docs/env-audit.md); Volcengine WAF reverse-engineering notes in [`docs/volcengine-waf-challenge.md`](docs/volcengine-waf-challenge.md). Harness rule: `env-audit`.
+
+### 🌐 Site environment probe: input a URL
+
+The page's "**站点环境检测**" tab extends the target from "this browser" to "any URL". A static page cannot read arbitrary cross-origin sites, so a local probe service `tools/site_env_probe.py` (bound to `127.0.0.1:8799` only) opens the URL in a real Chrome and returns the findings for the page to render:
+
+```bash
+# 1) start the probe service (also serves the static page, so calls are same-origin)
+python tools/site_env_probe.py --serve
+# 2) open http://127.0.0.1:8799/test_fp.html → "站点环境检测" → enter URL → 检测该站点
+
+# or run it directly as a CLI
+python tools/site_env_probe.py https://example.com/page --headed --out probe_out
+```
+
+The probe reports: first-response status / block page, vendor hints (Volcengine WAF / Tea, Ruishu, Jiasule, Akamai, Cloudflare, GeeTest, …), environment-check keywords (counted separately for HTML and external scripts, with context snippets), decoded Volcengine `__waf_verification_challenge` / `_waf_verification_proof` (12 baseline fields + 7 probe results with labels), cookies, script inventory, and an `env_audit.js` summary run inside the target page. Output fields, detection rules and the differential-testing method for confirming checks are documented in [`docs/site-env-probe.md`](docs/site-env-probe.md).
 
 ## Structure
 
@@ -60,6 +117,7 @@ so headless code emits a fingerprint identical to your real browser.
 fingerprint/
 ├── all_fp.js                # Core fingerprint collection (ES module, browser & Node)
 ├── supplemental_fp.js       # Supplemental environment signals (WebGL2/WebGPU/WebRTC/CH/media/...)
+├── env_audit.js             # Standalone browser environment audit (descriptors/prototypes/toString/key sets/realm; paste into any console)
 ├── fp_env_patch.js          # Node.js environment patch (Canvas/WebGL/Audio prototype chains + injection)
 ├── fp_env_ruishu_plus.js    # Enhanced Ruishu environment (research example, see Disclaimer)
 ├── test_fp.html             # Browser collection page (dimension nav + coverage map + case guide + report export)
@@ -72,6 +130,7 @@ fingerprint/
 ├── vendor/                  # Vendored blueimp-md5 (no runtime CDN dependency)
 ├── worker/index.js          # Workers entry: static assets + /api/tls edge metadata
 ├── tools/tls_ja3_capture.py # Local ClientHello capture → JA3 / JA3 hash (stdlib only)
+├── tools/site_env_probe.py  # Site environment probe: URL → status / WAF hints / keywords / challenge decode / env_audit (`--serve` exposes the web API)
 ├── tools/tls_probe.py       # Trigger requests / curl_cffi ClientHello
 ├── scripts/build-pages.mjs  # Static-host build (produces dist/)
 ├── deploy/_headers          # Cloudflare response headers
@@ -80,6 +139,9 @@ fingerprint/
 ├── docs/og-image.png        # 1200×630 social preview
 ├── docs/og-card.html        # OG card source (re-renderable)
 ├── docs/fpjs-borrow.md      # Item-by-item comparison with FingerprintJS / BotD / ip111 (borrowed / not borrowed / license)
+├── docs/volcengine-waf-challenge.md  # Reverse-engineering notes: Volcengine WAF browser fingerprint challenge
+├── docs/env-audit.md        # Browser environment audit checklist (properties/prototypes/toString/key sets, vs Ruishu & Volcengine WAF)
+├── docs/site-env-probe.md   # Site environment probe: output fields, detection rules and differential-testing method
 ├── wrangler.toml            # Workers static assets (`npx wrangler deploy`)
 └── wrangler.pages.toml      # Pages CLI deploy (optional)
 ```
@@ -129,7 +191,7 @@ const result = await fp.getFingerprint();
 
 Instead of building a fingerprint browser, evaluate it from the outside: launch local Chrome/Edge,
 Playwright, Patchright, or attach to any fingerprint browser via CDP / manual report import, collect the
-same 31-dimension page and compare.
+same 33-dimension page and compare.
 
 ```bash
 python eval/evaluate.py list                      # targets and availability
@@ -239,7 +301,7 @@ Case overview:
 4. **toString camouflage** — hijack `Function.prototype.toString` to return `[native code]`
 5. **Verify** — browser vs Node comparison, dimension by dimension (`test_fp_node.js`)
 
-## Expanded fingerprint coverage (31 dimensions)
+## Expanded fingerprint coverage (33 dimensions)
 
 Results are grouped in the UI. Supplemental signals are deliberately **not** part of the core
 `visitorId`, so the browser ↔ Node parity demo remains stable.
@@ -257,7 +319,9 @@ Results are grouped in the UI. Supplemental signals are deliberately **not** par
 | Adversarial | content blockers — 17 ad decoys probed via `offsetParent` and a block ratio; says "content filtering exists", not "automation" |
 | Adversarial | cross-realm consistency — same-origin iframe, Worker and OffscreenCanvas compared with the main world across 20+ fields (UA / platform / languages / timezone / Canvas / WebGL); catches main-world-only JS patches |
 | Adversarial | tamper self-check — 37 probes: core natives, Canvas/WebGL/Audio methods, Navigator/Screen getters, Intl and prototype structure still returning `[native code]` through `Function.prototype.toString`, plus `navigator.plugins` [[Class]], `document.all`, prototype chain and navigator own-vs-prototype keys |
+| Adversarial | environment audit — `env_audit.js`: 74 key property descriptors (instance vs prototype, getter/value, native, enumerable), 44 functions/getters checked for `[native code]` and own `toString` overrides, 21 host prototypes with chain & `Symbol.toStringTag`, 8 DOM collection types, window/document/navigator key sets and for-in counts, iframe cross-realm and eval direct/indirect semantics, `document.all` quirks; usable standalone in any page console |
 | Adversarial | Farbling / WebGL interception / UA reduction, automation markers (webdriver/CDP/Headless) plus FingerprintJS BotD-style signals — document/documentElement injection props, `window.process` (Electron), `window.external` (Sequentum), eval length, `Function.prototype.bind`, plugins/MIME prototypes, notification permission inconsistency, rtt=0, 0×0 window, WebGL Mesa OffScreen, summarized in `botKinds`; UA-vs-CH/platform/timezone/multi-vantage-IP consistency |
+| Adversarial | WAF challenge fingerprint — locally replicates Volcengine WAF's `__waf_verification_challenge`: browser baseline array (UA/UA-CH hashes, webdriver bitmask, hardware, screen, …) plus 7 seeded probes (CSS grid layout, Canvas readback, iframe cross-realm Number, Blob Worker roundtrip, WebGL readPixels, Promise/setTimeout ordering, structure checks); local only, no cookie, no request |
 | Behavior | local-only pointer path length, average/peak speed, clicks, keys, touches, scrolls |
 
 **Plugin / extension limitation**: `navigator.plugins` and `mimeTypes` expose legacy built-in
@@ -309,7 +373,11 @@ reading `AudioContext.baseLatency` only on WebKit. We did **not** copy its comme
 (tamper detection, confidence scoring) — our tamper self-check is our own implementation and only
 raises amber hints.
 
-See [`docs/fpjs-borrow.md`](docs/fpjs-borrow.md) for the item-by-item comparison.
+See [`docs/fpjs-borrow.md`](docs/fpjs-borrow.md) for the item-by-item comparison (including BotD and ip111.cn);
+reverse-engineering notes for Volcengine WAF's browser fingerprint challenge are in
+[`docs/volcengine-waf-challenge.md`](docs/volcengine-waf-challenge.md); the browser environment audit checklist
+(properties, prototypes, toString, key sets — vs Ruishu and Volcengine WAF) is in
+[`docs/env-audit.md`](docs/env-audit.md).
 
 Boundaries (different collection points, not missing features):
 
